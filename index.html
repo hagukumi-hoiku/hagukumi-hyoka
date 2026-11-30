@@ -7825,6 +7825,11 @@ function openJikoCheckPrint() {
         notes.push('<div style="margin-top:3px">' + badge(sure ? 'danger' : 'warning', (sure ? '全休（確認済）' : '繁忙期に取得（全休か要確認）') + ' ' + n.label + (n.hit ? ' ' + num(n.days) + '日' : ''), n.dates.join('、') + '（' + n.article + '）') +
           '<span class="yk-sub">' + (sure ? '' : '全休の場合') + '（' + e(n.applyYear) + '年度' + (n.applying ? '・適用中' : '・来年度に適用') + '）：' + e(n.short) + '</span></div>');
       });
+      if (x.blkPts && (x.blkPts.prev > 0 || x.blkPts.cur > 0 || x.blkPts.pending > 0)) {
+        var bp = x.blkPts;
+        notes.push('<div style="margin-top:3px">' + badge(bp.prev >= 5 ? 'danger' : bp.prev >= 1 ? 'warning' : 'info', '不就労ポイント 前年度' + num(bp.prev) + '／今年度' + num(bp.cur) + (bp.pending > 0 ? '＋確認待ち最大' + num(bp.pending) : ''), '前年度の合計に応じて今年度の特別休暇・福利厚生などを制限します') +
+          (bp.tierPoints > 0 ? '<span class="yk-sub">今年度の制限：' + e(bp.tier) + '</span>' : '') + '</div>');
+      }
       if (x.unregisteredNext && x.unregisteredNext.type === '法定' && x.unregisteredNext.att) notes.push(attBadge(x.unregisteredNext.att));
       (x.absenceNotes || []).forEach(function (n) {
         notes.push('<div style="margin-top:3px">' + badge('danger', n.title, n.period) + '<span class="yk-sub">' + e(n.short) + '</span></div>');
@@ -8011,7 +8016,7 @@ function openJikoCheckPrint() {
     var pa = d.partAllowance;
     if (pa) {
       out += '<div class=\"yk-box\"><h4>処遇改善手当①（12月の一時金・非常勤）</h4>' +
-        '<p class=\"yk-note\" style=\"margin-top:0\">対象は、<strong>1日の所定労働時間が6時間以下</strong>の非常勤職員です。金額は有給設定で職種別に変えられます。12月の支給日に在籍している（職員マスタが「在籍」）人が対象です。4月〜11月は月次の実績がある月、12月は在籍していれば1か月と数え、9か月そろえば満額、それ以外は月割（金額×月数÷9）です。さらに、<strong>4月〜11月の欠勤率を賞与と同じ仕組みで減額</strong>します（月ごとの欠勤率が10％以上の月の欠勤率を合計した割合を減額。実績のない月は含めません）。月ごとの欠勤率は<strong>小数点以下を切り捨てて</strong>評価します。金額の端数は10円の位以下を切り捨てて100円単位です。</p>';
+        '<p class=\"yk-note\" style=\"margin-top:0\">対象は、<strong>1日の所定労働時間が6時間以下</strong>の非常勤職員です。金額は有給設定で職種別に変えられます。12月の支給日に在籍している（職員マスタが「在籍」）人が対象です。4月〜11月は月次の実績がある月、12月は在籍していれば1か月と数え、9か月そろえば満額、それ以外は月割（金額×月数÷9）です。さらに、<strong>4月〜11月の欠勤率を賞与と同じ仕組みで減額</strong>します（月ごとの欠勤率が10％以上の月の欠勤率を合計した割合を減額。実績のない月は含めません）。月ごとの欠勤率は<strong>小数点以下を切り捨てて</strong>評価します。金額のさらに、<strong>前年度の特別繁忙期の不就労ポイント</strong>に応じて減額します（2〜8ポイントは「1−ポイント×0.1」を乗じる、9ポイント以上は不支給）。端数は10円の位以下を切り捨てて100円単位です。</p>';
       if (!pa.eligible) {
         out += '<div>' + badge('info', '対象外') + '<ul style=\"margin:4px 0 0 1.2em;padding:0\">' + (pa.reasons || []).map(function (t) { return '<li>' + e(t) + '</li>'; }).join('') + '</ul></div>';
       } else {
@@ -8021,6 +8026,9 @@ function openJikoCheckPrint() {
           (pa.months || []).map(function (m) { return '<span style=\"margin-right:8px;color:' + (m.has && m.over10 ? '#b00020;font-weight:700' : (m.has ? 'inherit' : '#888')) + '\">' + Number(m.month.slice(5)) + '月' + (m.enrolled ? '在籍' : (m.has ? num(m.rate) + '%' : (m.leaveFull ? '休' : '－'))) + '</span>'; }).join('') + '</div>' +
           (pa.cut > 0 ? '<div class="yk-sub" style="margin-top:4px">欠勤率10％以上の月：' + (pa.cutMonths || []).map(function (m) { return Number(m.month.slice(5)) + '月 ' + num(m.rate) + '%'; }).join(' ＋ ') + ' ＝ <strong>' + num(pa.cut) + '%</strong>を減額（' + Number(pa.amountBeforeCut).toLocaleString() + '円 → ' + Number(pa.amount).toLocaleString() + '円）</div>' : '') +
           '<div class="yk-sub" style="margin-top:2px">月ごとの数字は欠勤率（4月〜11月）。「－」は実績が未入力、「休」は月の全日が休業の月で、欠勤率に含めません。</div>' +
+          (pa.blkFactor === 0 ? '<div class="yk-sub" style="margin-top:4px;color:#b00020"><strong>前年度の特別繁忙期の不就労ポイントが ' + num(pa.blkPoints) + '（9以上）のため、不支給です</strong>（第46条の2 4項(5)）</div>'
+            : pa.blkFactor < 1 ? '<div class="yk-sub" style="margin-top:4px;color:#b00020">前年度の特別繁忙期の不就労ポイント <strong>' + num(pa.blkPoints) + '</strong> → 支給額に「1−' + num(pa.blkPoints) + '×0.1＝' + num(pa.blkFactor) + '」を乗じる（' + Number(pa.amountAfterCut).toLocaleString() + '円 → ' + Number(pa.amount).toLocaleString() + '円・第46条の2 4項）</div>'
+            : (pa.blkPending > 0 ? '<div class="yk-sub" style="margin-top:4px;color:#7a5b00">前年度の特別繁忙期に、全休かどうかの確認待ちがあります（全休なら最大 ' + num(pa.blkPoints + pa.blkPending) + ' ポイントで減額の対象）</div>' : '')) +
           (pa.provisional ? '<div class=\"yk-sub\" style=\"margin-top:4px;color:#7a5b00\">12月に入るまでの暫定です。12月分は「在籍の見込み」で数えています。月次の実績の入力に応じて変わります（月の全日が休業の月と、実績が未入力の月は、月数に数えません）。</div>' : '') + '';
       }
       out += '</div>';
@@ -8226,33 +8234,66 @@ function openJikoCheckPrint() {
     if (r.ok) refreshDetail();
   };
 
-  // 特別繁忙期の全休の確認（管理者・園長の画面のみ）。設定した各繁忙期について、全休かどうかを確認して記録する
-  var BLK_FREE = ['出勤あり', '園が認めた', 'やむを得ない事由'];
+  // 特別繁忙期の不就労ポイントと、全休の確認（管理者・園長の画面のみ）。設定した各繁忙期について、全休かどうかを確認して記録する
+  var BLK_FREE = ['出勤あり', '園が認めた', 'やむを得ない事由', '慣らし保育（復帰初年度）', '所定勤務日なし'];
+  function blkResultBadge(it) {
+    if (it.result === 'point') return badge('danger', '全休 +' + num(it.pts), (it.confirmBy ? it.confirmBy + '／' : '') + (it.confirmAt || ''));
+    if (it.result === 'work') return badge('success', '出勤あり（加算なし）', it.reason);
+    if (it.result === 'exempt') return badge('muted', '免除：' + it.reason, 'ポイントを加算しません');
+    if (it.result === 'pending') return badge('warning', '確認待ち（全休なら +' + num(it.points) + '）', '繁忙期内に有給の取得があります。全休かどうかを確認してください');
+    if (it.result === 'future') return badge('muted', '未到来');
+    if (it.result === 'before-hire') return badge('muted', '入職前（対象外）');
+    return '<span class="yk-sub">―（有給の取得なし）</span>';
+  }
+  function blkPointsHtml(d) {
+    var b = d.blackoutPoints;
+    if (!b) return '';
+    var tbl = function (y, title) {
+      if (!y.items.length) return '<div class="yk-sub" style="margin-top:6px">' + title + '：該当する特別繁忙期がありません</div>';
+      return '<div style="margin-top:8px"><strong>' + title + '</strong><span class="yk-sub">' + e(y.start) + '〜' + e(y.end) + '</span>' +
+        '<div class="table-wrap" style="margin-top:4px"><table><thead><tr><th>特別繁忙期</th><th>期間</th><th class="r">点</th><th>結果</th></tr></thead><tbody>' +
+        y.items.map(function (it) { return '<tr><td>' + e(it.label) + '</td><td class="sm">' + e(it.start) + '〜' + e(it.end) + '</td><td class="r">' + num(it.points) + '</td><td>' + blkResultBadge(it) + '</td></tr>'; }).join('') +
+        '</tbody></table></div></div>';
+    };
+    var eff = function (t) {
+      return t.effects.length ? '<ul style="margin:4px 0 0 1.2em;padding:0">' + t.effects.map(function (x) { return '<li>' + e(x.s) + '<span class="yk-sub">（' + e(x.a) + '）</span></li>'; }).join('') + '</ul>' : '';
+    };
+    var pv = b.prev, cu = b.cur;
+    var pending = function (y) { return y.pendingMax > 0 ? '<div class="yk-sub" style="color:#7a5b00;margin-top:2px">確認待ち（' + y.pendingLabels.map(function (x) { return e(x); }).join('・') + '）が全休なら、最大 ' + num(y.total + y.pendingMax) + ' ポイントになります</div>' : ''; };
+    var free = '出勤あり・園が認めた・慣らし保育（復帰初年度）・やむを得ない事由' + (b.regular ? '' : '・所定勤務日なし');
+    var bc = pv.total >= 5 ? 'border-color:#e8b4b4;background:#fff5f5' : (pv.total >= 1 || cu.total >= 1) ? 'border-color:#f0d58a;background:#fffbea' : '';
+    return '<div class="yk-box" style="' + bc + '"><h4>特別繁忙期の不就労ポイント（' + e(b.article) + '）</h4>' +
+      '<p class="yk-note" style="margin-top:0">各特別繁忙期に<strong>全休</strong>すると、その繁忙期の点数が加算されます（全部で最大 ' + num(b.maxPoints) + ' ポイント）。<strong>前年度の合計</strong>に応じて、翌年度の特別休暇・福利厚生' + (b.regular ? '' : '・処遇改善手当①') + 'を段階的に制限します。' +
+      '免除（' + e(free) + '）は加算しません。' + (b.regular ? '' : '（非常勤は、契約上その期間に勤務日がない場合も加算しません。）') + '</p>' +
+      '<div><strong>今年度の制限</strong>　前年度の合計 ' + badge(pv.total >= 5 ? 'danger' : pv.total >= 1 ? 'warning' : 'success', num(pv.total) + ' ポイント') + '　<span class="yk-sub">' + e(b.tierPrev.short) + '</span>' + eff(b.tierPrev) + pending(pv) + '</div>' +
+      '<div style="margin-top:8px"><strong>今年度のここまで</strong>　' + badge(cu.total >= 5 ? 'danger' : cu.total >= 1 ? 'warning' : 'success', num(cu.total) + ' ポイント') + '　<span class="yk-sub">来年度の制限（このまま確定した場合）：' + e(b.tierCur.short) + '</span>' + pending(cu) + '</div>' +
+      tbl(pv, '前年度') + tbl(cu, '今年度') +
+      '<p class="yk-sub" style="margin-top:6px">結果は、下の「特別繁忙期の全休の確認」で繁忙期ごとに選んだ内容が反映されます。園長が、休暇請求日に配置基準を十分に満たし支障がないと判断した場合は、園の裁量で制限を解除できます（' + e(b.article) + ' 5項）。</p></div>';
+  }
   function blackoutNoteHtml(d) {
     var ns = d.blackoutNotes || [];
     if (!ns.length) return '';
     var anyFull = ns.some(function (n) { return n.confirm === '全休'; }), anyOpen = ns.some(function (n) { return n.hit && !n.confirm; });
     var bc = anyFull ? 'border-color:#e8b4b4;background:#fff5f5' : anyOpen ? 'border-color:#f0d58a;background:#fffbea' : '';
     return '<div class="yk-box" style="' + bc + '"><h4>特別繁忙期の全休の確認</h4>' +
-      '<p class="yk-note" style="margin-top:0">設定した特別繁忙期のうち、<strong>いずれか1つでも全休</strong>（その期間の所定労働日のすべてが休み。有給・欠勤・各種休暇を問わない）なら、翌年度に下の制約の対象になります。勤務実績は有給管理では持っていないため、出勤状況を見て繁忙期ごとに選んでください。' +
-      '<strong>「出勤あり」「園が認めた」「やむを得ない事由」は制約の対象にしません</strong>（第47条の2 3項・5項。配置基準が満たされていると園が判断し認めた場合など）。時間単位の取得は勤務しているため、有給の取得には数えていません。</p>' +
+      '<p class="yk-note" style="margin-top:0">設定した特別繁忙期ごとに、<strong>全休</strong>（その期間の所定労働日のすべてが休み。有給・欠勤・各種休暇を問わない）かどうかを確認してください。「全休と確認」にすると、その繁忙期の点数が<strong>不就労ポイント</strong>に加算されます。勤務実績は有給管理では持っていないため、出勤状況を見て選んでください。' +
+      '<strong>「出勤あり」「園が認めた」「慣らし保育（復帰初年度）」「やむを得ない事由」' + (d.isRegular ? '' : '「所定勤務日なし」') + 'はポイントを加算しません</strong>（' + (d.isRegular ? '第47条の2 2項・3項' : '第46条の2 2項・3項') + '）。時間単位の取得は勤務しているため、有給の取得には数えていません。</p>' +
       ns.map(function (n) {
         var a1 = "'" + e(n.start) + "','" + e(n.end) + "',";
         var btn = function (status, label, cls) { return n.confirm === status ? '' : '<button class="btn ' + cls + ' btn-sm" onclick="ykSetBlackoutCheckUi(' + a1 + '\'' + status + '\')">' + label + '</button> '; };
-        var stt = n.confirm === '全休' ? '<span style="color:#b00020;font-weight:700">全休（確認済・制約の対象）</span>'
-                : n.confirm === '出勤あり' ? '<span style="color:var(--clr-text-s);font-weight:700">出勤あり（確認済・制約なし）</span>'
-                : n.confirm === '園が認めた' ? '<span style="color:var(--clr-text-s);font-weight:700">園が認めた（配置基準を満たす・制約なし）</span>'
-                : n.confirm === 'やむを得ない事由' ? '<span style="color:var(--clr-text-s);font-weight:700">やむを得ない事由（法人が認めた・制約なし）</span>'
+        var stt = n.confirm === '全休' ? '<span style="color:#b00020;font-weight:700">全休（確認済・不就労ポイント +' + num(n.points) + '）</span>'
+                : n.confirm ? '<span style="color:var(--clr-text-s);font-weight:700">' + e(n.confirm) + '（確認済・ポイント加算なし）</span>'
                 : '<span style="color:#7a5b00;font-weight:700">未確認' + (n.hit ? '（有給の取得あり・全休か要確認）' : '') + '</span>';
-        var head = '<div style="margin-top:10px"><strong>' + e(n.label) + '</strong>（' + e(n.start) + '〜' + e(n.end) + '）　' +
+        var head = '<div style="margin-top:10px"><strong>' + e(n.label) + '</strong>（' + e(n.start) + '〜' + e(n.end) + '）　<span class="yk-sub">' + num(n.points) + '点</span>　' +
           (n.hit ? '有給 <strong>' + num(n.days) + '日</strong>：' + n.dates.map(function (x) { return e(x); }).join('、') : '<span class="yk-sub">有給の取得なし（欠勤などで全休だった場合は「全休と確認」を選んでください）</span>') +
           '<div style="margin-top:2px">' + stt + (n.confirm ? '<span class="yk-sub">' + e(n.confirmBy) + '／' + e(n.confirmAt) + '</span>' : '') + '</div>' +
-          '<div style="margin-top:4px">' + btn('全休', '全休と確認', 'btn-danger') + btn('出勤あり', '出勤あり', 'btn-outline') + btn('園が認めた', '園が認めた（配置基準を満たす）', 'btn-outline') + btn('やむを得ない事由', 'やむを得ない事由', 'btn-outline') +
+          '<div style="margin-top:4px">' + btn('全休', '全休と確認', 'btn-danger') + btn('出勤あり', '出勤あり', 'btn-outline') + btn('園が認めた', '園が認めた（配置基準を満たす）', 'btn-outline') +
+          btn('慣らし保育（復帰初年度）', '慣らし保育（復帰初年度）', 'btn-outline') + btn('やむを得ない事由', 'やむを得ない事由', 'btn-outline') + (d.isRegular ? '' : btn('所定勤務日なし', '所定勤務日なし', 'btn-outline')) +
           (n.confirm ? '<button class="btn btn-outline btn-sm" onclick="ykSetBlackoutCheckUi(' + a1 + '\'未確認\')">確認を取り消す</button>' : '') + '</div>';
         if (BLK_FREE.indexOf(n.confirm) >= 0 || (!n.confirm && !n.hit)) return head + '</div>';
-        return head + '<span class="yk-sub">' + e(n.applyYear) + '年度（' + e(n.applyFrom) + '〜' + e(n.applyTo) + '）に適用' + (n.applying ? '（適用中）' : '（来年度）') + '　根拠：' + e(n.article) + (n.confirm ? '' : '　※全休の場合') + '</span>' +
+        return head + '<span class="yk-sub">' + e(n.applyYear) + '年度（' + e(n.applyFrom) + '〜' + e(n.applyTo) + '）の制限に反映' + (n.applying ? '（適用中）' : '（来年度）') + '　根拠：' + e(n.article) + (n.confirm ? '' : '　※全休の場合') + '</span>' +
           '<ul style="margin:4px 0 0 1.2em;padding:0">' + n.items.map(function (it) { return '<li>' + e(it.s) + '<span class="yk-sub">（' + e(it.a) + '）</span></li>'; }).join('') + '</ul>' +
-          '<span class="yk-sub">対象外：' + e(n.exceptions) + '</span></div>';
+          '<span class="yk-sub">加算しない場合：' + e(n.exceptions) + '</span></div>';
       }).join('') + '</div>';
   }
   window.ykSetBlackoutCheckUi = async function (start, end, status) {
@@ -8316,7 +8357,7 @@ function openJikoCheckPrint() {
         '<br><span class="yk-sub">※ 正式な判定は規程（第41条9項）どおり年度初め時点です。参考は、年度の途中や来年度に向けた目安です。</span></div>' : '') +
       legalAdjHtml(c) +
       '</div></div>';
-    h += blackoutNoteHtml(d);
+    h += blkPointsHtml(d) + blackoutNoteHtml(d);
     h += bonusRaiseHtml(d);
     h += attendBoxHtml(d);
 
@@ -8952,11 +8993,11 @@ function openJikoCheckPrint() {
     var mineList = (s.blackouts || []).filter(function (b) { return String(b.garden || '') === mine; });
     var others = (s.blackouts || []).filter(function (b) { return String(b.garden || '') !== mine; });
     $('ykSettingsBody').innerHTML =
-      '<div style="font-size:.9rem;font-weight:700;margin:4px 0 6px">繁忙期（原則取得を認めない期間）　<span style="color:var(--clr-text-s);font-weight:400">' + e(mine) + '</span></div>' +
-      '<div id="yksBlackouts"></div><button class="btn btn-outline btn-sm" onclick="ykAddBlackout()">＋ 期間を追加</button>' +
+      '<div style="font-size:.9rem;font-weight:700;margin:4px 0 6px">特別繁忙期と不就労ポイント　<span style="color:var(--clr-text-s);font-weight:400">' + e(mine) + '</span></div>' +
+      '<p class="yk-note" style="margin:0 0 6px">各行の<strong>「点」</strong>は、その繁忙期に<strong>全休</strong>（所定労働日のすべてを勤務しない）した職員に加算する不就労ポイントです（初期値：慣らし保育2・お盆4・県民の日1・年末2・年始2・年度末3＝最大14）。前年度の合計に応じて、翌年度の特別休暇・福利厚生・処遇改善手当①などを段階的に制限します。</p><div id="yksBlackouts"></div><button class="btn btn-outline btn-sm" onclick="ykAddBlackout()">＋ 期間を追加</button>' +
       '<p class="yk-note" style="margin-top:6px">この園の職員にだけ効きます。この期間に取得日を入力すると警告を出し、確認のうえ「繁忙期」と記録します（強制的には拒否しません）。その他の設定は理事長のみ変更できます。</p>' +
       (others.length ? '<div class="yk-box" style="margin-top:10px"><div class="yk-sub" style="margin-bottom:4px">ほかの設定（全園共通・他園。表示のみ）</div>' +
-        others.map(function (b) { return '<div style="font-size:.82rem">' + e(b.start) + ' 〜 ' + e(b.end) + '　' + e(b.label || '') + '　<span class="yk-sub">（' + e(b.garden || '全園') + '）</span></div>'; }).join('') + '</div>' : '');
+        others.map(function (b) { return '<div style="font-size:.82rem">' + e(b.start) + ' 〜 ' + e(b.end) + '　' + e(b.label || '') + '　' + e(String(ykBlkPts(b))) + '点　<span class="yk-sub">（' + e(b.garden || '全園') + '）</span></div>'; }).join('') + '</div>' : '');
     mineList.forEach(function (b) { ykAddBlackout(b); });
     $('ykSettingsModal').classList.add('open');
   };
@@ -8992,8 +9033,8 @@ function openJikoCheckPrint() {
       '<div style="font-size:.85rem;font-weight:700;margin:14px 0 6px">処遇改善手当①（非常勤・12月の一時金）の金額　職種別</div>' +
       '<div id="yksAllow"></div><button class="btn btn-outline btn-sm" onclick="ykAddAllow()">＋ 職種を追加</button>' +
       '<p class="yk-note" style="margin-top:6px">満額（年度の実績が9か月）の金額です。9か月に満たない人は、金額×実績月数÷9の10円の位以下を切り捨てた金額（100円単位）になります。職種名は職員マスタの職種と同じ名前で入力してください。</p>' +
-      '<div style="font-size:.85rem;font-weight:700;margin:14px 0 6px">繁忙期（原則取得を認めない期間）</div>' +
-      '<div id="yksBlackouts"></div><button class="btn btn-outline btn-sm" onclick="ykAddBlackout()">＋ 期間を追加</button>' +
+      '<div style="font-size:.85rem;font-weight:700;margin:14px 0 6px">特別繁忙期と不就労ポイント</div>' +
+      '<p class="yk-note" style="margin:0 0 6px">各行の<strong>「点」</strong>は、その繁忙期に<strong>全休</strong>（所定労働日のすべてを勤務しない）した職員に加算する不就労ポイントです（初期値：慣らし保育2・お盆4・県民の日1・年末2・年始2・年度末3＝最大14）。前年度の合計に応じて、翌年度の特別休暇・福利厚生・処遇改善手当①などを段階的に制限します。</p><div id="yksBlackouts"></div><button class="btn btn-outline btn-sm" onclick="ykAddBlackout()">＋ 期間を追加</button>' +
       '<p class="yk-note" style="margin-top:6px">この期間に取得日を入力すると警告を出し、確認のうえ「繁忙期」と記録します（強制的には拒否しません）。</p>';
     (s.blackouts || []).forEach(function (b) { ykAddBlackout(b); });
     Object.keys(s.part_allowance || {}).forEach(function (k) { ykAddAllow(k, s.part_allowance[k]); });
@@ -9013,15 +9054,23 @@ function openJikoCheckPrint() {
     pubChip(v);
   };
   window.ykCloseSettings = function () { $('ykSettingsModal').classList.remove('open'); };
+  // 特別繁忙期の点数（設定になければ名称から初期値：慣らし保育2・お盆4・県民の日1・年末2・年始2・年度末3）
+  window.ykBlkPts = function (b) {
+    if (b && b.points !== undefined && b.points !== null && b.points !== '' && isFinite(Number(b.points))) return Number(b.points);
+    var d = [['慣らし', 2], ['お盆', 4], ['県民', 1], ['年末', 2], ['年始', 2], ['年度末', 3]], l = String((b && b.label) || '');
+    for (var i = 0; i < d.length; i++) { if (l.indexOf(d[i][0]) >= 0) return d[i][1]; }
+    return '';
+  };
   window.ykAddBlackout = function (b) {
     b = (b && b.start !== undefined) ? b : { start: '', end: '', label: '', garden: '' };
     var row = document.createElement('div');
-    row.className = 'yk-blk'; row.style.cssText = 'display:grid;grid-template-columns:1fr 1fr 1.2fr 1fr auto;gap:6px;margin-bottom:6px;align-items:center';
+    row.className = 'yk-blk'; row.style.cssText = 'display:grid;grid-template-columns:1fr 1fr 1.2fr 0.6fr 1fr auto;gap:6px;margin-bottom:6px;align-items:center';
     var gSel = YK.blkOnly
       ? '<select class="fselect b-g" disabled><option selected>' + e((SESSION && SESSION.garden) || '') + '</option></select>'
       : null;
     row.innerHTML = '<input type="date" class="finput b-s" value="' + e(b.start) + '"><input type="date" class="finput b-e" value="' + e(b.end) + '">' +
-      '<input type="text" class="finput b-l" placeholder="名称（例: 運動会）" value="' + e(b.label) + '">' +
+      '<input type="text" class="finput b-l" placeholder="名称（例: お盆期間）" value="' + e(b.label) + '">' +
+      '<input type="number" class="finput b-p" min="0" step="1" placeholder="点" title="全休した場合に加算する不就労ポイント" value="' + e(String(ykBlkPts(b))) + '">' +
       (gSel || '<select class="fselect b-g"><option value="">全園</option><option' + (b.garden === 'はぐくみ保育園' ? ' selected' : '') + '>はぐくみ保育園</option><option' + (b.garden === '第2はぐくみ保育園' ? ' selected' : '') + '>第2はぐくみ保育園</option></select>') +
       '<button class="btn btn-sm btn-danger" onclick="this.parentNode.remove()">✕</button>';
     // 始まりの日付を選んだら、終わりの日付は同じ日から始まる（終わりが空、または始まりより前のとき）。期間の終わりは始まりより前を選べない
@@ -9044,7 +9093,7 @@ function openJikoCheckPrint() {
   };
   window.ykSaveSettingsUi = async function () {
     var bl = Array.prototype.map.call(document.querySelectorAll('#yksBlackouts .yk-blk'), function (r) {
-      return { start: r.querySelector('.b-s').value, end: r.querySelector('.b-e').value, label: r.querySelector('.b-l').value, garden: r.querySelector('.b-g').value };
+      return { start: r.querySelector('.b-s').value, end: r.querySelector('.b-e').value, label: r.querySelector('.b-l').value, garden: r.querySelector('.b-g').value, points: r.querySelector('.b-p').value };
     });
     if (YK.blkOnly) {   // 園長：繁忙期だけを保存する（その他の設定には触れない）
       var rb = await api({ action: 'ykSaveBlackouts', blackouts: bl });
