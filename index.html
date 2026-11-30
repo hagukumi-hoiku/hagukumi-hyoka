@@ -8077,7 +8077,7 @@ function openJikoCheckPrint() {
   };
 
   // ---------- 出勤率・欠勤率（月ごとの所定労働日数・出勤日数を入力して累積で判定。管理者・園長の画面のみ） ----------
-  var ATT_LABEL = { '付与前': '付与前の出勤率（8割判定）', '年度': '年間（前年度）', '6か月': '直近6か月', '月': '月間', 'その他': 'その他' };
+  var ATT_LABEL = { '付与前': '付与前の出勤率（8割判定）', '年度': '年間（前年度）', '6か月': '直近6か月（旧）', '年度累計': '今年度の累計', '月': '月間', 'その他': 'その他' };
   function attBadge(a) {
     if (!a) return badge('info', '出勤率 未入力', '「出勤率・欠勤率」に月ごとの実績を入力すると、付与できるかを自動で判定します');
     var t = a.start + '〜' + a.end + '　所定' + a.sched + '日・出勤' + a.attend + '日' + (a.provisional ? '　未入力の月：' + (a.missing || []).join('・') : '');
@@ -8102,7 +8102,7 @@ function openJikoCheckPrint() {
       return st === 'ng' ? badge('danger', '請求できません') : st === 'unknown' ? badge('warning', '要確認') : badge('success', '請求できます');
     }
     return '<div class="yk-cards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px">' +
-      card('直近6か月（請求月の前月まで）', s.six) + card('前年度（年間）', s.fyPrev, '前年度の在籍がありません') + card('今年度の累計（年度初め〜前月）', s.fyCur, '年度の最初の月です') + '</div>' +
+      card('前年度（年間）', s.fyPrev, '前年度の在籍がありません') + card('今年度の累計（年度初め〜請求月の前月）', s.fyCur, '年度の最初の月です') + '</div>' +
       '<div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>請求の種類</th><th>根拠</th><th>判定</th><th>内訳</th></tr></thead><tbody>' +
       (c.items || []).map(function (it) {
         return '<tr><td><strong>' + e(it.title) + '</strong></td><td class="sm">' + e(it.art) + '</td><td>' + lab(it, it.status) + '</td><td class="sm">' +
@@ -8137,7 +8137,7 @@ function openJikoCheckPrint() {
     var cl = d.attClaim || { month: d.asOf.slice(0, 7), summary: {}, items: [] };
     setTimeout(function () { ykAttMonInit(); if ($('ykaPreset') && defs.length) { $('ykaPreset').value = '0'; ykAttPreset(); } }, 0);
     return '<div class="yk-box" id="ykClaimBox"><h4>特別休暇・福利厚生などの請求可否（欠勤率の累積から判定）</h4>' +
-      '<p class="yk-note" style="margin-top:0">請求月を選ぶと、<strong>請求月の前月までの直近6か月</strong>と<strong>前年度の年間</strong>の欠勤率（10%以上で制限）、前年度の特別繁忙期の全休（確認済）から、請求できるかを判定します。月ごとの実績が足りない期間は「暫定」です。</p>' +
+      '<p class="yk-note" style="margin-top:0">請求月を選ぶと、<strong>請求時点の今年度の累計</strong>（年度初め〜請求月の前月。<strong>累計期間が3か月未満は対象外</strong>）と<strong>前年度の年間</strong>の欠勤率（10%以上で制限）、前年度の特別繁忙期の全休（確認済）から、請求できるかを判定します。月ごとの実績が足りない期間は「暫定」です。</p>' +
       '<label class="flabel" style="display:inline-block;margin-right:6px">請求月</label><input type="month" class="finput" id="ykClaimMonth" style="width:160px;display:inline-block" value="' + e(cl.month) + '" onchange="ykAttClaimChg()">' +
       '<div id="ykClaimBody" style="margin-top:10px">' + claimHtml(cl) + '</div></div>' +
       '<div class="yk-box" id="ykAttMonBox"><h4>月ごとの出勤実績</h4>' +
