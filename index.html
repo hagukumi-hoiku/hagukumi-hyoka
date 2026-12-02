@@ -7637,6 +7637,7 @@ function openJikoCheckPrint() {
           '<button class="btn btn-outline btn-sm yk-adm" id="ykPubChip" onclick="ykOpenSettings()" title="公開・非公開は設定で切り替えます"></button>' +
           '<button class="btn btn-outline btn-sm yk-adm" onclick="ykOpenSettings()">⚙ 設定</button>' +
           '<button class="btn btn-outline btn-sm" id="ykBlkBtn" style="display:none" onclick="ykOpenBlackouts()" title="自園の繁忙期を設定します">📅 繁忙期の設定</button>' +
+          '<button class="btn btn-primary btn-sm" id="ykBulkBlkBtn" onclick="ykOpenBlkBulk()" title="特別繁忙期ごとに、職員の全休かどうかをまとめて確認します">📋 繁忙期の一括確認</button>' +
         '</div>' +
       '</div>' +
       '<div id="ykAsOfWarn"></div><div id="ykBanner"></div><div class="yk-cards" id="ykCards"></div>' +
@@ -7696,6 +7697,12 @@ function openJikoCheckPrint() {
       '<div class="modal-body" id="ykBulkBody"></div>' +
       '<div class="modal-footer"><button class="btn btn-outline" onclick="ykCloseBulk()">閉じる</button>' +
       '<button class="btn btn-primary" onclick="ykBulkSave()">チェックした付与を登録</button></div></div></div>' +
+    '<div class="modal-overlay" id="ykBlkBulkModal"><div class="modal" style="max-width:1000px;width:96%">' +
+      '<div class="modal-header"><div class="modal-title">📋 特別繁忙期の一括確認</div>' +
+      '<button class="modal-close" onclick="ykCloseBlkBulk()">✕</button></div>' +
+      '<div class="modal-body" id="ykBlkBulkBody"></div>' +
+      '<div class="modal-footer"><button class="btn btn-outline" onclick="ykCloseBlkBulk()">閉じる</button>' +
+      '<button class="btn btn-primary" onclick="ykBlkBulkSave()">保存</button></div></div></div>' +
     '<div class="modal-overlay" id="ykSettingsModal"><div class="modal">' +
       '<div class="modal-header"><div class="modal-title">⚙ 有給管理の設定</div>' +
       '<button class="modal-close" onclick="ykCloseSettings()">✕</button></div>' +
@@ -7781,6 +7788,7 @@ function openJikoCheckPrint() {
     if (r.ok) { YK.last = r; pubChip(r.settings && r.settings.my_view); }
     if (!r.ok) { $('ykBody').innerHTML = '<tr><td colspan="9" style="color:var(--clr-danger)">' + e(r.msg) + '</td></tr>'; return; }
     YK.settings = r.settings;
+    ykBlkBtnUpdate(r.blkTodo || []);
     var L = ykSortList(r.list);
     // 付与の登録が必要なときのお知らせ（理事長のみ）
     var cNew = L.filter(function (x) { return x.grantCount === 0; }).length;
@@ -8984,6 +8992,68 @@ function openJikoCheckPrint() {
   };
 
   // ---------- 設定 ----------
+  // ---------- 特別繁忙期の一括確認 ----------
+  function ykBlkBtnUpdate(todo) {
+    var b = document.getElementById('ykBulkBlkBtn'); if (!b) return;
+    b.innerHTML = '📋 繁忙期の一括確認' + (todo.length ? ' <span style="color:#fff;background:#d32f2f;border-radius:10px;padding:0 7px;font-size:.7rem;margin-left:4px">未確認 ' + todo.length + '</span>' : '');
+    b.title = todo.length ? '確認が済んでいない特別繁忙期：' + todo.map(function (t) { return t.label + '（' + t.start + '〜、未確認 ' + t.undone + '人）'; }).join('、') : '特別繁忙期ごとに、職員の全休かどうかをまとめて確認します';
+  }
+  window.ykCloseBlkBulk = function () { $('ykBlkBulkModal').classList.remove('open'); };
+  window.ykBlkBulkPick = function (v) { var a = String(v).split('|'); ykOpenBlkBulk(a[0], a[1], a[2]); };
+  window.ykOpenBlkBulk = async function (start, end, bg) {
+    var r = await api({ action: 'ykBlackoutBulk', start: start || '', end: end || '', bgarden: bg || '', garden: YK.garden || '' });
+    if (!r.ok) { toast(r.msg, 'error'); return; }
+    YK.blkBulk = r;
+    var body = $('ykBlkBulkBody');
+    if (!r.blackouts.length) {
+      body.innerHTML = '<p class="yk-note">特別繁忙期が設定されていません。「⚙ 設定」（園長は「📅 繁忙期の設定」）で、期間と点数を設定してください。</p>';
+      $('ykBlkBulkModal').classList.add('open'); return;
+    }
+    var sel = r.selected;
+    var opt = r.blackouts.map(function (b) {
+      var on = b.start === sel.start && b.end === sel.end && (b.garden || '') === (sel.garden || '');
+      return '<option value="' + e(b.start + '|' + b.end + '|' + b.garden) + '"' + (on ? ' selected' : '') + '>' + e(b.label) + '（' + e(b.start) + '〜' + e(b.end) + (b.garden ? '・' + e(b.garden) : '') + '）　確認 ' + b.done + '/' + b.total +
+        (b.waiting ? '　★有給あり・要確認 ' + b.waiting : '') + (b.ended && b.done < b.total ? '　未確認あり' : '') + '</option>';
+    }).join('');
+    var stOpt = function (cur) {
+      return '<option value=""' + (cur === '' ? ' selected' : '') + '>（未確認）</option>' + r.states.map(function (s) { return '<option value="' + e(s) + '"' + (cur === s ? ' selected' : '') + '>' + e(s) + '</option>'; }).join('');
+    };
+    var rowsHtml = r.rows.map(function (x) {
+      var note = [];
+      if (x.leaveFull) note.push('休業（産前産後・育児介護・労災）が期間全体');
+      if (x.hit && !x.status) note.push('<span style="color:#b00020">有給の取得あり。全休かどうか要確認</span>');
+      if (x.status) note.push('<span class="yk-sub">' + e(x.by) + '／' + e(x.at) + '</span>');
+      return '<tr data-sid="' + e(x.staffId) + '" data-cur="' + e(x.status) + '" data-hit="' + (x.hit ? '1' : '') + '"' + (x.hit && !x.status ? ' style="background:#fffbea"' : '') + '>' +
+        '<td><strong>' + e(x.name) + '</strong></td><td class="sm">' + e(x.jobType) + '<br>' + e(x.garden) + '</td>' +
+        '<td class="sm">' + (x.hit ? '<strong>' + num(x.days) + '日</strong><br>' + x.dates.map(function (d) { return e(d.slice(5)); }).join('、') : '<span class="yk-sub">なし</span>') + '</td>' +
+        '<td><select class="fselect yk-blk-sel" style="min-width:190px">' + stOpt(x.suggest) + '</select></td><td class="sm">' + note.join('<br>') + '</td></tr>';
+    }).join('');
+    body.innerHTML =
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><select class="fselect" style="min-width:320px" onchange="ykBlkBulkPick(this.value)">' + opt + '</select>' +
+      '<span class="yk-sub">全休と確認すると <strong>+' + num(sel.points) + 'ポイント</strong>を加算します</span></div>' +
+      '<p class="yk-note" style="margin-top:0">この繁忙期の<strong>所定労働日をすべて休んだ人</strong>（有給・特別休暇・欠勤を問わない）を「全休」にしてください。特別休暇は紙で申請されているため、ここで確認します。' +
+      '次の場合は加算しません：<strong>出勤あり</strong>（所定労働時間の1/2以上の勤務を1日以上）／<strong>園が認めた</strong>（配置基準を満たす）／<strong>慣らし保育（復帰初年度）</strong>／<strong>やむを得ない事由</strong>／<strong>所定勤務日なし</strong>（契約上その期間に勤務日がない非常勤）。' +
+      '初期値は、有給の取得がない人は「出勤あり」、休業が期間全体の人は「やむを得ない事由」です。<strong>黄色の行（有給の取得あり）は、選んでください。</strong>休んだ人だけ変更して、「保存」を押します。</p>' +
+      '<div class="table-wrap"><table><thead><tr><th>氏名</th><th>職種・園</th><th>有給の取得</th><th>判定</th><th>備考</th></tr></thead><tbody>' + rowsHtml + '</tbody></table></div>' +
+      (r.rows.length ? '' : '<p class="yk-sub">この繁忙期の対象職員がいません。</p>');
+    $('ykBlkBulkModal').classList.add('open');
+  };
+  window.ykBlkBulkSave = async function () {
+    var r = YK.blkBulk; if (!r || !r.selected) return;
+    var rows = [], unsel = 0;
+    Array.prototype.forEach.call(document.querySelectorAll('#ykBlkBulkBody tbody tr[data-sid]'), function (tr) {
+      var v = tr.querySelector('.yk-blk-sel').value, cur = tr.getAttribute('data-cur');
+      if (!v && tr.getAttribute('data-hit') && !cur) unsel++;
+      if (!v && !cur) return;
+      rows.push({ staffId: tr.getAttribute('data-sid'), status: v || '未確認' });
+    });
+    if (!rows.length) { toast('保存する内容がありません', 'error'); return; }
+    if (unsel && !confirm('有給の取得があるのに判定が未選択の人が ' + unsel + '人います。この人は未確認のままです。保存しますか？')) return;
+    var res = await api({ action: 'ykSaveBlackoutBulk', start: r.selected.start, end: r.selected.end, bgarden: r.selected.garden || '', rows: rows });
+    toast(res.msg, res.ok ? 'success' : 'error');
+    if (res.ok) { await ykOpenBlkBulk(r.selected.start, r.selected.end, r.selected.garden || ''); ykReload(); }
+  };
+
   // 園長用：繁忙期の設定だけ（自園の分のみ編集。全園共通・他園の設定は表示のみで、変更できない）
   window.ykOpenBlackouts = async function () {
     var r = await api({ action: 'ykGetSettings' });
