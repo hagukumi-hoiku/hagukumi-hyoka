@@ -9018,7 +9018,7 @@ function openJikoCheckPrint() {
     var stOpt = function (cur) {
       return '<option value=""' + (cur === '' ? ' selected' : '') + '>（未確認）</option>' + r.states.map(function (s) { return '<option value="' + e(s) + '"' + (cur === s ? ' selected' : '') + '>' + e(s) + '</option>'; }).join('');
     };
-    var rowsHtml = r.rows.map(function (x) {
+    var rowsHtml = r.rows.slice().sort(masterCmp).map(function (x) {   // 有給管理の一覧と同じ並び（園 → 役職 → 職員ID）
       var note = [];
       if (x.leaveFull) note.push('休業（産前産後・育児介護・労災）が期間全体');
       if (x.hit && !x.status) note.push('<span style="color:#b00020">有給の取得あり。全休かどうか要確認</span>');
