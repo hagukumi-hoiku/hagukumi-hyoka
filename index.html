@@ -4681,8 +4681,11 @@ async function loadBonusList() {
   // 自己評価の園評価ランク由来のB加算（冬季=当年度上半期 / 夏季=前年度下半期）。賞与DBにレコードが無くても表示できる
   var autoBMap = (br.ok && br.autoB) ? br.autoB : {};
   // 有給管理で判定した賞与の対象・対象外（理事長・園長のみ。サーバーも主任・職員には返さない）
-  var ykJudgeMap = (br.ok && br.ykJudge && (SESSION.role === 'admin' || SESSION.role === 'encho')) ? br.ykJudge : {};
-  bonusYkJudge = { year: String(year), term: String(term), map: ykJudgeMap };
+  // 一覧の表示は待たせず、判定は表示後に別で読み込む（ykLoadJudge）
+  var ykSame = bonusYkJudge.year === String(year) && bonusYkJudge.term === String(term);
+  var ykJudgeMap = ykSame ? bonusYkJudge.map : {};
+  if (!ykSame) bonusYkJudge = { year: String(year), term: String(term), map: {} };
+  ykLoadJudge(year, term);
   updateBonusBulkBar(br.ok ? br.list : [], term);   // 一括提出ボタン（一時保存の評価がある場合）
 
   var max1 = BONUS_WEIGHTS.reduce(function(a,w){ return a+w.max1; }, 0); // 85
@@ -4778,7 +4781,7 @@ async function loadBonusList() {
     }
 
     return '<tr>'
-      + '<td style="font-weight:500">' + escHtml(s.name) + ykJudgeHtml(ykJudgeMap[String(s.staffId).trim()], true) + '</td>'
+      + '<td style="font-weight:500">' + escHtml(s.name) + '<div class="ykj-slot" data-sid="' + escHtml(String(s.staffId).trim()) + '">' + ykJudgeHtml(ykJudgeMap[String(s.staffId).trim()], true) + '</div></td>'
       + '<td style="font-size:.8rem">' + escHtml(s.jobType) + '</td>'
       + '<td style="font-size:.8rem">' + escHtml(s.garden) + '</td>'
       // 一次評価（合計）
@@ -4928,6 +4931,23 @@ function renderBonusRankDist(counts, total, hide, bands, provCount) {
 
 // 有給管理で判定した賞与の対象・対象外の表示（理事長・園長のみ）。compact=true は一覧用、false は入力画面用
 var bonusYkJudge = { year: '', term: '', map: {} };
+// 通信中の表示（くるくる）を出さずに呼ぶ版。一覧の表示を止めたくない読み込み用
+async function apiQuiet(payload) {
+  if (SESSION) { payload.token = SESSION.token; payload.staffId = SESSION.staffId; }
+  try { const r = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify(payload) }); return await r.json(); }
+  catch (e) { return { ok: false, msg: e.message }; }
+}
+function ykFillJudge() {
+  Array.prototype.forEach.call(document.querySelectorAll('.ykj-slot'), function (el) { el.innerHTML = ykJudgeHtml(bonusYkJudge.map[el.getAttribute('data-sid')], true); });
+}
+function ykLoadJudge(year, term) {
+  if (!SESSION || (SESSION.role !== 'admin' && SESSION.role !== 'encho')) return;
+  apiQuiet({ action: 'getBonusJudge', year: year, term: term }).then(function (r) {
+    if (!r || !r.ok || bonusYkJudge.year !== String(year) || bonusYkJudge.term !== String(term)) return;
+    bonusYkJudge.map = r.ykJudge || {};
+    ykFillJudge(); setTimeout(ykFillJudge, 600);
+  });
+}
 function ykJudgeHtml(j, compact) {
   if (!j) return '';
   var col = j.eligible ? '#2e7d32' : '#b00020';
