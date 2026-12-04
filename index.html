@@ -1946,10 +1946,12 @@ async function api(payload) {
     });
     const _data = await r.json();
     // 計測: total=通信込みの全体 / server=GAS内の処理時間。差分が GAS 側の起動・転送オーバーヘッド
-    console.log('[api] ' + payload.action + '  total=' + Math.round(performance.now() - _t0) + 'ms  server=' + (_data && _data._ms !== undefined ? _data._ms : '?') + 'ms  gas=' + (_data && _data._ver ? _data._ver : '旧版?'));
+    console.log('[api] ' + payload.action + '  total=' + Math.round(performance.now() - _t0) + 'ms  server=' + (_data && _data._ms !== undefined ? _data._ms : '?') + 'ms  gas=' + (_data && _data._ver ? _data._ver : '旧版?') + (_data && _data._sec ? '  内訳(ms)=' + JSON.stringify(_data._sec) : ''));
     return _data;
   } catch(e) {
-    toast('通信エラー: ' + e.message, 'error');
+    // 'Failed to fetch' は、GASが時間内に応答しなかった（処理時間超過・混雑）か、通信が途切れたときに出る。GASのエラーなら内容つきの応答が返る
+    toast('通信エラー: ' + e.message + (/fetch/i.test(String(e.message)) ? '（GASの応答なし。Apps Scriptの「実行数」で ' + payload.action + ' の結果を確認してください）' : ''), 'error');
+    console.warn('[api] ' + payload.action + ' failed:', e);
     return { ok: false, msg: e.message };
   } finally {
     _apiPending = Math.max(0, _apiPending - 1);
@@ -8020,12 +8022,11 @@ function openJikoCheckPrint() {
       }).join('') + '<p class="yk-note" style="margin-top:6px">登録・修正は、職員マスタの「休業期間」から行います。</p></div>';
     }
     if (d.partBonus && d.partBonus.length) {
-      var stg = d.settings || {}, bmN = Number(stg.part_bonus_base_months), amN = Number(stg.part_bonus_allow_months);
-      bmN = isFinite(bmN) ? bmN : 0.5; amN = isFinite(amN) ? amN : 0.25;
+      var absTxt = function (a) { return a && a.has ? '累積欠勤率 <strong>' + num(a.rate) + '%</strong>（欠勤 ' + num(a.absentDays) + '日／所定 ' + num(a.sched) + '日）' + (a.complete ? '' : '<span style="color:#7a5b00">・実績の入力が足りない月あり（暫定）</span>') : '<span class="yk-sub">実績の入力なし（欠勤率は0％として扱います）</span>'; };
       out += '<div class="yk-box"><h4>非常勤の賞与（7月賞与・12月賞与）</h4>' +
-        '<p class="yk-note" style="margin-top:0">対象は、<strong>週5日勤務（有給設定の付与区分が「通常」）で、1日の所定労働時間が7時間以上</strong>の非常勤職員です。賞与は、<strong>基本分（基準額×' + num4(bmN) + 'ヶ月）</strong>と<strong>処遇改善手当①分（基準額×' + num4(amN) + 'ヶ月）</strong>で構成します。' +
-        '算定期間の月ごとの欠勤率（小数点以下は切り捨て）が10％以上の月の欠勤率を合計した割合が<strong>欠勤率による減額率</strong>です（例：11％と14％の月があれば25％。実績のない月は含めません）。' +
-        '<strong>基本分</strong>は、7月賞与・12月賞与とも欠勤率による減額のみです。<strong>処遇改善手当①分</strong>は、<strong>12月賞与のみ</strong>、欠勤率による減額率と<strong>前年度の特別繁忙期の不就労ポイントによる減額率</strong>（2〜8ポイントは ポイント×10％、9ポイント以上は不支給）を比べ、<strong>大きい方を1回だけ適用</strong>します（制限の重複は行いません）。<strong>7月賞与の手当①分は原則満額</strong>です（1日7時間未満の職員は手当①が12月にしか支給されないため、平等性を保つよう調整は12月のみとしています）。</p>' +
+        '<p class="yk-note" style="margin-top:0">対象は、<strong>週5日勤務（有給設定の付与区分が「通常」）で、1日の所定労働時間が7時間以上、かつ入職後3か月以上</strong>の非常勤職員です（第59条1項）。賞与は<strong>基本分</strong>と<strong>処遇改善手当①分</strong>で構成します（別表3(1)：7月は基本分0.5ヶ月のみ、12月は基本分0.6ヶ月＋手当①分0.5ヶ月。月数は有給設定で変更できます）。</p>' +
+        '<p class="yk-note" style="margin-top:0"><strong>基本分</strong>：支給算定期間（7月分は前年12月〜当年5月、12月分は当年6月〜11月）の<strong>累積欠勤率</strong>（小数点以下は切り捨て）が10％以上のとき、その割合を支給割合から減じます（例：0.5ヶ月で20％なら 0.5×(1−0.2)＝0.4ヶ月。第59条2項）。実績のない月は含めません。' +
+        '<br><strong>処遇改善手当①分（12月のみ）</strong>：当該年度<strong>4月〜11月の累積欠勤率</strong>による減額率と、<strong>前年度の特別繁忙期の不就労ポイント</strong>による減額率（2〜8ポイントは ポイント×10％、9ポイント以上は不支給）を比べ、<strong>大きい方を1回だけ適用</strong>します（重複して減額しません・第59条4項）。</p>' +
         d.partBonus.map(function (b) {
           var head = '<strong>' + e(b.year) + '年 ' + e(b.term) + '賞与</strong>（算定期間 ' + e(b.start) + '〜' + e(b.end) + '・' + (b.upcoming ? '次回' : '直近') + '）　';
           if (!b.eligible) {
@@ -8033,31 +8034,32 @@ function openJikoCheckPrint() {
               '<ul style="margin:4px 0 0 1.2em;padding:0">' + (b.reasons || []).map(function (t) { return '<li>' + e(t) + '</li>'; }).join('') + '</ul></div>';
           }
           var anyCut = b.baseRate > 0 || b.allowRate > 0;
-          var cm = (b.cutMonths || []).map(function (m) { return e(m.month) + '：' + num(m.rate) + '%'; }).join(' ＋ ');
           var cells = (b.months || []).map(function (m) {
             var t = m.has ? num(m.rate) + '%' : (m.leaveFull ? '休業' : (m.missing ? '未入力' : '―'));
-            var col = m.has && m.over10 ? '#b00020' : (m.has ? 'inherit' : '#888');
-            return '<span style="display:inline-block;min-width:92px;margin:2px 8px 0 0;color:' + col + (m.has && m.over10 ? ';font-weight:700' : '') + '">' + e(m.month.slice(2)) + ' ' + t + '</span>';
+            return '<span style="display:inline-block;min-width:92px;margin:2px 8px 0 0;color:' + (m.has ? 'inherit' : '#888') + '">' + e(m.month.slice(2)) + ' ' + t + '</span>';
           }).join('');
           var rc = function (r) { return r > 0 ? '<span style="color:#b00020;font-weight:700">' + num(r) + '%</span>' : '0%'; };
+          var allowRow = b.allowMonths > 0
+            ? '<tr><td>処遇改善手当①分</td><td class="r">' + num4(b.allowMonths) + 'ヶ月</td><td>' + rc(b.allowRate) + '<span class="yk-sub">（4〜11月の累積欠勤率 ' + num(b.allowAbsRate) + '％／ポイント ' + num(b.ptRate) + '％ → ' + (b.allowBasis ? e(b.allowBasis) + 'を適用' : '減額なし') + '）</span></td><td class="r"><strong>' + num4(b.allowCoef) + '</strong></td><td class="r">' + num4(b.allowMonthsPaid) + 'ヶ月</td></tr>'
+            : '<tr><td>処遇改善手当①分</td><td class="r">―</td><td colspan="3" class="yk-sub">' + e(b.term) + '賞与には手当①分がありません（別表3(1)）</td></tr>';
           var coefTbl = '<div class="table-wrap" style="margin-top:6px"><table><thead><tr><th>区分</th><th class="r">基準額に乗じる月数</th><th>減額率</th><th class="r">係数</th><th class="r">支給月数</th></tr></thead><tbody>' +
-            '<tr><td>基本分</td><td class="r">' + num4(b.baseMonths) + 'ヶ月</td><td>' + rc(b.baseRate) + '<span class="yk-sub">（欠勤率）</span></td><td class="r"><strong>' + num4(b.baseCoef) + '</strong></td><td class="r">' + num4(b.baseMonthsPaid) + 'ヶ月</td></tr>' +
-            '<tr><td>処遇改善手当①分</td><td class="r">' + num4(b.allowMonths) + 'ヶ月</td><td>' + (b.allowAdjusts ? rc(b.allowRate) + '<span class="yk-sub">（欠勤率 ' + num(b.baseRate) + '％／ポイント ' + num(b.ptRate) + '％ → ' + (b.allowBasis ? e(b.allowBasis) + 'を適用' : '減額なし') + '）</span>' : '0%<span class="yk-sub">（7月賞与は原則満額）</span>') + '</td><td class="r"><strong>' + num4(b.allowCoef) + '</strong></td><td class="r">' + num4(b.allowMonthsPaid) + 'ヶ月</td></tr>' +
+            '<tr><td>基本分</td><td class="r">' + num4(b.baseMonths) + 'ヶ月</td><td>' + rc(b.baseRate) + '<span class="yk-sub">（算定期間の累積欠勤率）</span></td><td class="r"><strong>' + num4(b.baseCoef) + '</strong></td><td class="r">' + num4(b.baseMonthsPaid) + 'ヶ月</td></tr>' +
+            allowRow +
             '<tr style="font-weight:700"><td>賞与全体</td><td class="r">' + num4(b.totalMonths) + 'ヶ月</td><td></td><td class="r">' + num4(b.totalCoef) + '</td><td class="r">' + num4(b.totalMonthsPaid) + 'ヶ月</td></tr></tbody></table></div>';
           return '<div style="margin-top:10px;padding:8px 10px;border:1px solid var(--clr-border);border-radius:6px;background:' + (anyCut ? '#fff9f2' : '#f6fbf7') + '">' + head + badge('success', '対象') + ' ' +
             (anyCut ? badge('danger', '減額あり（全体の係数 ' + num4(b.totalCoef) + '）') : badge('success', '減額なし')) + (b.provisional ? ' ' + badge('warning', '暫定') : '') +
             coefTbl +
-            '<div class="yk-sub" style="margin-top:4px">前年度の特別繁忙期の不就労ポイント <strong>' + num(b.ptsPrev) + '</strong>' + (b.ptsPending > 0 ? '（確認待ちあり：全休なら最大 ' + num(b.ptsPrev + b.ptsPending) + '）' : '') + (b.allowAdjusts ? '' : '　<span class="yk-sub">※7月賞与には適用しません</span>') + '</div>' +
-            (b.baseRate > 0 ? '<div class="yk-sub" style="margin-top:2px">欠勤率10％以上の月：' + cm + ' ＝ <strong>' + num(b.baseRate) + '%</strong></div>' : '') +
-            '<div class="yk-sub" style="margin-top:2px">月ごとの欠勤率　' + (cells || '算定期間の実績なし') + '</div>' +
+            '<div class="yk-sub" style="margin-top:4px">基本分：算定期間 ' + e(b.start) + '〜' + e(b.end) + '　' + absTxt(b.abs) + '</div>' +
+            (b.allowAdjusts ? '<div class="yk-sub" style="margin-top:2px">手当①分：4〜11月　' + absTxt(b.allowAbs) + '　前年度の不就労ポイント <strong>' + num(b.ptsPrev) + '</strong>' + (b.ptsPending > 0 ? '（確認待ちあり：全休なら最大 ' + num(b.ptsPrev + b.ptsPending) + '）' : '') + '</div>' : '') +
+            '<div class="yk-sub" style="margin-top:2px">参考：月ごとの欠勤率　' + (cells || '算定期間の実績なし') + '</div>' +
             (b.provisional ? '<div class="yk-sub" style="margin-top:4px;color:#7a5b00">' + (b.missing && b.missing.length ? '未入力の月（' + b.missing.map(function (m) { return e(m); }).join('・') + '）は含めていません。' : '') + (b.upcoming ? '算定期間が終わっていない（または支給前の）ため、今後の実績で変わります。' : '') + '</div>' : '') + '</div>';
         }).join('') + '</div>';
     }
     var pa = d.partAllowance;
     if (pa) {
       out += '<div class="yk-box"><h4>処遇改善手当①（12月の一時金・非常勤）</h4>' +
-        '<p class="yk-note" style="margin-top:0">対象は、<strong>賞与の対象でない非常勤職員</strong>（週5日勤務・1日7時間以上の人は、手当①を賞与の「処遇改善手当①分」に含めて支給します）です。金額（満額）は有給設定で職種別に決めます。12月の支給日に在籍している（職員マスタが「在籍」）人が対象で、4月〜11月は月次の実績がある月、12月は在籍していれば1か月と数え、9か月そろえば満額、それ以外は月割（金額×月数÷9）です。' +
-        '減額は、<strong>4月〜11月の欠勤率による減額率</strong>（月ごとの欠勤率の小数点以下を切り捨て、10％以上の月を合計）と<strong>前年度の特別繁忙期の不就労ポイントによる減額率</strong>（2〜8ポイントは ポイント×10％、9ポイント以上は不支給）を比べ、<strong>大きい方を1回だけ適用</strong>します。支給額＝月割額×（1−減額率）で、端数は10円の位以下を切り捨てて100円単位です。</p>';
+        '<p class="yk-note" style="margin-top:0">対象は、<strong>賞与の対象でない非常勤職員</strong>です（週5日勤務・1日7時間以上の人は、手当①を賞与の「処遇改善手当①分」に含めて支給します・第59条3項）。金額（上限）は有給設定で職種別に決めます（別表3(2)：保育士・栄養士10,000円、無資格者・その他5,000円）。12月に在籍していることが条件で、4月〜11月は月次の実績がある月、12月は在籍していれば1か月と数え、9か月そろえば満額、年度途中の入職は月割（金額×月数÷9）です。' +
+        '減額は、<strong>4月〜11月（8か月間）の累積欠勤率</strong>（小数点以下は切り捨て・10％以上のとき）による減額率と、<strong>前年度の特別繁忙期の不就労ポイント</strong>による減額率（2〜8ポイントは ポイント×10％、9ポイント以上は不支給）を比べ、<strong>大きい方を1回だけ適用</strong>します（第59条4項）。支給額＝月割額×（1−減額率）で、端数は10円の位以下を切り捨てて100円単位です。</p>';
       if (!pa.eligible) {
         out += '<div>' + badge('info', pa.inBonus ? '賞与に含めて支給' : '対象外') + '<ul style="margin:4px 0 0 1.2em;padding:0">' + (pa.reasons || []).map(function (t) { return '<li>' + e(t) + '</li>'; }).join('') + '</ul></div>';
       } else {
@@ -8065,27 +8067,36 @@ function openJikoCheckPrint() {
           '<span style="font-size:1.1rem;font-weight:700">' + Number(pa.amount).toLocaleString() + '円</span> ' + (pa.full ? badge('success', '満額') : badge('warning', '月割 ' + pa.count + '/9か月')) + (pa.rate > 0 ? ' ' + badge('danger', '減額あり ' + num(pa.rate) + '%') : ' ' + badge('success', '減額なし')) + (pa.provisional ? ' ' + badge('warning', '暫定') : '') + '</div>' +
           '<div class="table-wrap" style="margin-top:6px"><table><thead><tr><th>設定額（満額）</th><th class="r">月割額</th><th>減額率</th><th class="r">係数</th><th class="r">支給額</th></tr></thead><tbody><tr>' +
           '<td>' + e(pa.jobType) + '　' + Number(pa.base).toLocaleString() + '円</td><td class="r">' + Number(pa.amountBeforeCut).toLocaleString() + '円</td>' +
-          '<td>' + (pa.rate > 0 ? '<span style="color:#b00020;font-weight:700">' + num(pa.rate) + '%</span>' : '0%') + '<span class="yk-sub">（欠勤率 ' + num(pa.absRate) + '％／ポイント ' + num(pa.ptRate) + '％ → ' + (pa.basis ? e(pa.basis) + 'を適用' : '減額なし') + '）</span></td>' +
+          '<td>' + (pa.rate > 0 ? '<span style="color:#b00020;font-weight:700">' + num(pa.rate) + '%</span>' : '0%') + '<span class="yk-sub">（累積欠勤率 ' + num(pa.absRate) + '％／ポイント ' + num(pa.ptRate) + '％ → ' + (pa.basis ? e(pa.basis) + 'を適用' : '減額なし') + '）</span></td>' +
           '<td class="r"><strong>' + num4(pa.coef) + '</strong></td><td class="r"><strong>' + Number(pa.amount).toLocaleString() + '円</strong></td></tr></tbody></table></div>' +
           '<div class="yk-sub" style="margin-top:4px">1日の所定労働時間 ' + num(pa.dailyHours) + '時間　実績 ' + num(pa.count) + 'か月　' +
-          (pa.months || []).map(function (m) { return '<span style="margin-right:8px;color:' + (m.has && m.over10 ? '#b00020;font-weight:700' : (m.has ? 'inherit' : '#888')) + '">' + Number(m.month.slice(5)) + '月' + (m.enrolled ? '在籍' : (m.has ? num(m.rate) + '%' : (m.leaveFull ? '休' : '－'))) + '</span>'; }).join('') + '</div>' +
-          (pa.cut > 0 ? '<div class="yk-sub" style="margin-top:2px">欠勤率10％以上の月：' + (pa.cutMonths || []).map(function (m) { return Number(m.month.slice(5)) + '月 ' + num(m.rate) + '%'; }).join(' ＋ ') + ' ＝ <strong>' + num(pa.cut) + '%</strong></div>' : '') +
-          '<div class="yk-sub" style="margin-top:2px">前年度の特別繁忙期の不就労ポイント <strong>' + num(pa.blkPoints) + '</strong>' + (pa.ptRate >= 100 ? '（9ポイント以上のため不支給・第46条の2 4項(5)）' : '') + (pa.blkPending > 0 ? '　確認待ちあり（全休なら最大 ' + num(pa.blkPoints + pa.blkPending) + ' ポイント）' : '') + '</div>' +
-          '<div class="yk-sub" style="margin-top:2px">月ごとの数字は欠勤率（4月〜11月）。「－」は実績が未入力、「休」は月の全日が休業の月で、欠勤率に含めません。</div>' +
-          (pa.provisional ? '<div class="yk-sub" style="margin-top:4px;color:#7a5b00">12月に入るまでの暫定です。12月分は「在籍の見込み」で数えています。月次の実績の入力に応じて変わります（月の全日が休業の月と、実績が未入力の月は、月数に数えません）。</div>' : '');
+          (pa.months || []).map(function (m) { return '<span style="margin-right:8px;color:' + (m.has ? 'inherit' : '#888') + '">' + Number(m.month.slice(5)) + '月' + (m.enrolled ? '在籍' : (m.has ? num(m.rate) + '%' : (m.leaveFull ? '休' : '－'))) + '</span>'; }).join('') + '</div>' +
+          '<div class="yk-sub" style="margin-top:2px">4月〜11月の' + absTxt(pa.abs) + '</div>' +
+          '<div class="yk-sub" style="margin-top:2px">前年度の特別繁忙期の不就労ポイント <strong>' + num(pa.blkPoints) + '</strong>' + (pa.ptRate >= 100 ? '（9ポイント以上のため不支給・第59条4項(2)）' : '') + (pa.blkPending > 0 ? '　確認待ちあり（全休なら最大 ' + num(pa.blkPoints + pa.blkPending) + ' ポイント）' : '') + '</div>' +
+          '<div class="yk-sub" style="margin-top:2px">月ごとの数字は欠勤率（参考）。「－」は実績が未入力、「休」は月の全日が休業の月で、欠勤率に含めません。</div>' +
+          (pa.provisional ? '<div class="yk-sub" style="margin-top:4px;color:#7a5b00">暫定の金額です（12月に入るまでは12月分を「在籍の見込み」で数えています。月次の実績の入力に応じて変わります）。</div>' : '');
       }
       out += '</div>';
     }
     if (d.bonusEval && d.bonusEval.length) {
       var auto = d.settings && d.settings.leave_auto_eval;
-      out += '<div class="yk-box"><h4>賞与の対象判定（第26条）</h4>' +
-        '<p class="yk-note" style="margin-top:0">支給基準日（7月1日・12月1日）に在籍し、「算定期間のすべてが休業で出勤が0日」「新規採用者の対象期間中の出勤率10%未満」に当たらない人を対象とします。算定期間に出勤があれば、賞与支給月が休業中でも対象です（支給額は出勤率に反映）。休業は不就労として扱います。支給割合の調整（第11項・第13項）は個別の判断のため、判定していません。評価（自己評価・賞与評価）の除外への自動反映は <strong>' + (auto ? 'オン' : 'オフ') + '</strong> です。</p>' +
+      out += '<div class="yk-box"><h4>賞与の対象判定・減額（第26条）</h4>' +
+        '<p class="yk-note" style="margin-top:0">支給基準日（7月1日・12月1日）に在籍し、「算定期間のすべてが休業で出勤が0日」「新規採用者の対象期間中の出勤率10%未満（第10項）」に当たらない人を対象とします。' +
+        '<strong>算定期間の累計欠勤率が10％以上</strong>のときは、支給割合から累計欠勤率に相当する割合を減じます（第4項。係数＝在職期間の支給割合×(1−累計欠勤率)）。産休・育休・労災・有給・特別休暇は欠勤に算入しません（第61条の2 3項）。' +
+        '利用者数による係数（第6項）、復帰祝金（第7項）、土曜勤務免除・短時間勤務・シフト変更の調整（第11〜13項）は個別の判断のため、判定していません。評価（自己評価・賞与評価）の除外への自動反映は <strong>' + (auto ? 'オン' : 'オフ') + '</strong> です。</p>' +
         d.bonusEval.map(function (b) {
-          var reasons = (b.reasons || []).map(function (r) { return '<li style="color:#b00020">' + e(r.text) + '<span class="yk-sub">（' + e(r.art) + '）</span></li>'; }).join('');
+          var reasons = (b.reasons || []).map(function (r) { return '<li style="color:#b00020">' + e(r.text) + (r.art ? '<span class="yk-sub">（' + e(r.art) + '）</span>' : '') + '</li>'; }).join('');
           var notes = (b.notes || []).map(function (n) { return '<li>' + e(n) + '</li>'; }).join('');
+          var ab = b.abs;
+          var coefLine = b.eligible && ab ? '<div style="margin-top:6px"><div class="table-wrap"><table><thead><tr><th>支給割合（在職）</th><th>累計欠勤率</th><th>減額率</th><th class="r">係数</th></tr></thead><tbody><tr>' +
+            '<td>' + num(b.rate) + '%<span class="yk-sub">（第3項・8項）</span></td>' +
+            '<td>' + (ab.has ? num(ab.rate) + '%<span class="yk-sub">（欠勤 ' + num(ab.absentDays) + '日／所定 ' + num(ab.sched) + '日' + (ab.complete ? '' : '・暫定') + '）</span>' : '<span class="yk-sub">実績の入力なし</span>') + '</td>' +
+            '<td>' + (b.absRate > 0 ? '<span style="color:#b00020;font-weight:700">' + num(b.absRate) + '%</span>' : '0%<span class="yk-sub">（10%未満）</span>') + '</td>' +
+            '<td class="r"><strong>' + num4(b.coef) + '</strong></td></tr></tbody></table></div></div>' : '';
           return '<div style="margin-top:10px;padding:8px 10px;border:1px solid var(--clr-border);border-radius:6px;background:' + (b.eligible ? '#f6fbf7' : '#fff5f5') + '">' +
-            '<strong>' + e(b.year) + '年 ' + e(b.term) + '賞与</strong>（支給基準日 ' + e(b.base) + '・' + (b.upcoming ? '次回' : '直近') + '）　' + (b.eligible ? badge('success', '対象') : badge('danger', '対象外')) + (b.override ? ' ' + badge('info', '個別設定：' + b.override) : '') +
-            '<div class="yk-sub" style="margin-top:4px">対象期間 ' + e(b.start) + '〜' + e(b.end) + '　支給割合 ' + num(b.rate) + '%（第7項）　休業 ' + num(b.leaveDays) + '日（対象期間の ' + num(b.leavePct) + '%）　支給月の出勤率 ' + (b.monthRate == null ? '―' : num(b.monthRate) + '%（' + (b.monthSource === 'actual' ? '月次の実績' : '休業期間からの予測') + '）') + '</div>' +
+            '<strong>' + e(b.year) + '年 ' + e(b.term) + '賞与</strong>（支給基準日 ' + e(b.base) + '・' + (b.upcoming ? '次回' : '直近') + '）　' + (b.eligible ? badge('success', '対象') : badge('danger', '対象外')) + (b.override ? ' ' + badge('info', '個別設定：' + b.override) : '') + (b.eligible && b.absRate > 0 ? ' ' + badge('danger', '減額あり ' + num(b.absRate) + '%') : '') +
+            '<div class="yk-sub" style="margin-top:4px">対象期間（算定期間） ' + e(b.start) + '〜' + e(b.end) + '　休業 ' + num(b.leaveDays) + '日（対象期間の ' + num(b.leavePct) + '%）</div>' +
+            coefLine +
             (reasons || notes ? '<ul style="margin:4px 0 0 1.2em;padding:0">' + reasons + notes + '</ul>' : '') + '</div>';
         }).join('') + '</div>';
     }
@@ -9135,9 +9146,11 @@ function openJikoCheckPrint() {
       '<div style="margin-top:6px"><label class="flabel">非公開のときも見られるログインID（テスト用・カンマ区切り）</label><input type="text" class="finput" id="yksMyIds" style="width:300px" value="' + e((s.my_view_ids || []).join(',')) + '"></div>' +
       '<label style="display:block;margin-top:8px;font-size:.88rem"><input type="checkbox" id="yksMyObl"' + (s.my_show_obligation ? ' checked' : '') + '> 職員用の画面に「年5日の時季指定」を表示する（初期設定は非表示）</label>' +
       '<p class="yk-note" style="margin-top:4px">テスト用のログインIDは、<strong>在籍にしている間だけ</strong>非公開中も表示されます（退職にすると見られなくなります）。表示のみの画面で、操作はできません。</p></div>' +
-      '<div style="font-size:.85rem;font-weight:700;margin:14px 0 6px">非常勤の賞与の構成（基準額に乗じる月数）</div>' +
-      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">基本分 <input type="number" id="yksBm" class="finput" min="0" max="12" step="0.05" style="width:90px" value="' + e(String(s.part_bonus_base_months !== undefined ? s.part_bonus_base_months : 0.5)) + '"> ヶ月　＋　処遇改善手当①分 <input type="number" id="yksAm" class="finput" min="0" max="12" step="0.05" style="width:90px" value="' + e(String(s.part_bonus_allow_months !== undefined ? s.part_bonus_allow_months : 0.25)) + '"> ヶ月</div>' +
-      '<p class="yk-note" style="margin-top:6px">週5日勤務・1日7時間以上の非常勤の賞与は、基準額×基本分の月数＋基準額×処遇改善手当①分の月数です。基本分は欠勤率による減額のみ、処遇改善手当①分は欠勤率とポイントの減額率のうち大きい方を適用します。</p>' +
+      '<div style="font-size:.85rem;font-weight:700;margin:14px 0 6px">非常勤の賞与の構成（基準額に乗じる月数・別表3(1)）</div>' +
+      '<div style="display:grid;grid-template-columns:auto 1fr 1fr;gap:6px 10px;align-items:center;max-width:460px"><span></span><span class="yk-sub">基本分</span><span class="yk-sub">処遇改善手当①分</span>' +
+      '<span>7月</span><input type="number" id="yksB7" class="finput" min="0" max="12" step="0.05" value="' + e(String(s.part_bonus_base_7 !== undefined ? s.part_bonus_base_7 : 0.5)) + '"><input type="number" id="yksA7" class="finput" min="0" max="12" step="0.05" value="' + e(String(s.part_bonus_allow_7 !== undefined ? s.part_bonus_allow_7 : 0)) + '">' +
+      '<span>12月</span><input type="number" id="yksB12" class="finput" min="0" max="12" step="0.05" value="' + e(String(s.part_bonus_base_12 !== undefined ? s.part_bonus_base_12 : 0.6)) + '"><input type="number" id="yksA12" class="finput" min="0" max="12" step="0.05" value="' + e(String(s.part_bonus_allow_12 !== undefined ? s.part_bonus_allow_12 : 0.5)) + '"></div>' +
+      '<p class="yk-note" style="margin-top:6px">週5日勤務・1日7時間以上（入職後3か月以上）の非常勤の賞与は、基準額×月数で計算します（初期値：7月 0.5＋0、12月 0.6＋0.5）。基本分は算定期間の累積欠勤率、処遇改善手当①分（12月）は4〜11月の累積欠勤率とポイントの大きい方で減額します。</p>' +
       '<div style="font-size:.85rem;font-weight:700;margin:14px 0 6px">処遇改善手当①（非常勤・12月の一時金）の金額　職種別</div>' +
       '<div id="yksAllow"></div><button class="btn btn-outline btn-sm" onclick="ykAddAllow()">＋ 職種を追加</button>' +
       '<p class="yk-note" style="margin-top:6px">満額（年度の月数が9か月）の金額です。賞与の対象でない非常勤（週5日・7時間以上を除く）に、12月に一時金として支給します。9か月に満たない人は、金額×月数÷9です。減額後の金額は、10円の位以下を切り捨てて100円単位になります。職種名は職員マスタの職種と同じ名前で入力してください。</p>' +
@@ -9214,7 +9227,7 @@ function openJikoCheckPrint() {
       var n = r.querySelector('.a-n').value.trim(), v = r.querySelector('.a-v').value;
       if (n && v !== '') pa[n] = Number(v);
     });
-    var s = { part_allowance: pa, part_bonus_base_months: Number($('yksBm').value), part_bonus_allow_months: Number($('yksAm').value), monthly_cap: Number($('yksCap').value), base_md: $('yksBase').value.trim(), warn_days: Number($('yksWarn').value),
+    var s = { part_allowance: pa, part_bonus_base_7: Number($('yksB7').value), part_bonus_allow_7: Number($('yksA7').value), part_bonus_base_12: Number($('yksB12').value), part_bonus_allow_12: Number($('yksA12').value), monthly_cap: Number($('yksCap').value), base_md: $('yksBase').value.trim(), warn_days: Number($('yksWarn').value),
               start_date: $('yksStart').value, advance_from: $('yksAdv').value, prepaid_expire: $('yksPrepaid').checked ? 'legal' : 'grant', target_employment: $('yksEmp').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean), blackouts: bl,
               my_view_ids: $('yksMyIds').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean),
               my_show_obligation: $('yksMyObl').checked, legal_adjust: $('yksLegalAdj').checked, leave_auto_eval: $('yksLeaveAuto').checked };
