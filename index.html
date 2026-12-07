@@ -7742,7 +7742,7 @@ function openJikoCheckPrint() {
     '<div class="card" id="ykPaneJudge">' +
       '<div class="card-title"><span>各種判定（賞与・処遇改善手当①・昇給）</span></div>' +
       '<p class="yk-note" style="margin-top:0">具体的な金額・係数・減額率は、この画面（理事長のみ）に表示します。職員を選ぶと詳細を開きます。有給管理の画面では「対象／対象外」「減額あり／なし」だけを表示します。</p>' +
-      '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 8px"><label><input type="checkbox" id="ykJudgeOnly" checked onchange="ykJudgeFill()"> 制約のある職員だけ表示（減額・対象外・昇給なし）</label><button class="btn btn-outline btn-sm" onclick="ykJudgeLoad(true)">判定をやり直す</button><span id="ykJudgeProg" class="yk-note"></span></div><div class="table-wrap"><table><thead><tr><th>氏名</th><th>所属園・雇用区分</th><th>判定</th><th></th></tr></thead><tbody id="ykJudgeRows"></tbody></table></div>' +
+      '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 8px"><label><input type="checkbox" id="ykJudgeOnly" checked onchange="ykJudgeFill()"> 制約のある職員だけ表示（減額・対象外・昇給なし）</label><select class="fselect" id="ykJudgeGarden" style="width:170px" onchange="ykJudgeFill()"><option value="">全園</option><option value="はぐくみ保育園">はぐくみ保育園</option><option value="第2はぐくみ保育園">第2はぐくみ保育園</option></select><button class="btn btn-primary btn-sm" onclick="ykJudgeLoad(false)">読み込み開始</button><button class="btn btn-outline btn-sm" onclick="ykJudgeLoad(true)">判定をやり直す</button><span id="ykJudgeProg" class="yk-note"></span></div><div class="table-wrap"><table><thead><tr><th>氏名</th><th>所属園・雇用区分</th><th>判定</th><th></th></tr></thead><tbody id="ykJudgeRows"></tbody></table></div>' +
     '</div>';
   var secS = document.createElement('section');
   secS.id = 'sec-yksettings'; secS.style.display = 'none';
@@ -7858,7 +7858,7 @@ function openJikoCheckPrint() {
       if (!YK.asOf) YK.asOf = today();
       if ($('ykAsOf')) $('ykAsOf').value = YK.asOf;
       if (!YK.last) await ykReload(false);
-      ykJudgeLoad(false);
+      ykJudgeFill();
     }
     if (name === 'yksettings') { ykOpenSettings(); }
     return r;
@@ -8310,8 +8310,10 @@ function openJikoCheckPrint() {
     var tb = $('ykJudgeRows'); if (!tb) return;
     var r = YK.last, D = YK.judgeData || {};
     if (!r || !r.list) { tb.innerHTML = '<tr><td colspan="4" style="color:var(--clr-text-s)">一覧を読み込み中です。</td></tr>'; return; }
-    var only = $('ykJudgeOnly') && $('ykJudgeOnly').checked, rows = '', shown = 0;
+    var only = $('ykJudgeOnly') && $('ykJudgeOnly').checked, rows = '', shown = 0, gsel = ($('ykJudgeGarden') || {}).value || '', loaded = 0;
     ykSortList(r.list).forEach(function (x) {
+      if (gsel && x.garden !== gsel) return;
+      if (D[x.staffId]) loaded++;
       var it = D[x.staffId], head = '<td>' + e(x.name) + '</td><td>' + e(x.garden) + '・' + e(x.employment) + '</td>';
       var btn = '<td><button class="btn btn-outline btn-sm" onclick="ykOpenJudge(\'' + e(x.staffId) + '\')">詳細</button></td>';
       if (!it) { if (!only) { rows += '<tr>' + head + '<td class="yk-sub">判定中…</td>' + btn + '</tr>'; shown++; } return; }
@@ -8325,26 +8327,29 @@ function openJikoCheckPrint() {
         }).join('') : '<span class="yk-sub">判定の対象となる項目はありません</span>');
       rows += '<tr>' + head + '<td>' + cell + '</td>' + btn + '</tr>';
     });
-    tb.innerHTML = rows || '<tr><td colspan="4" style="color:var(--clr-text-s)">' + (only ? '制約のある職員はいません（または、判定中です）。' : '対象の職員がいません。') + '</td></tr>';
+    tb.innerHTML = rows || '<tr><td colspan="4" style="color:var(--clr-text-s)">' + (!loaded ? '園を選んで「読み込み開始」を押してください。' : only ? '制約のある職員はいません（または、判定中です）。' : '対象の職員がいません。') + '</td></tr>';
   }
   window.ykJudgeFill = ykJudgeFill;
   // 全職員の判定を、少しずつ（6人ずつ）読み込みながら表示する
   window.ykJudgeLoad = async function (force) {
     if (!YK.last || !YK.last.list) return;
-    if (force || !YK.judgeData || YK.judgeAsOf !== YK.asOf) { YK.judgeData = {}; YK.judgeAsOf = YK.asOf; }
+    var gsel = ($('ykJudgeGarden') || {}).value || '';
+    if (!YK.judgeData || YK.judgeAsOf !== YK.asOf) { YK.judgeData = {}; YK.judgeAsOf = YK.asOf; }
     var run = YK.judgeRun = (YK.judgeRun || 0) + 1;
-    var ids = ykSortList(YK.last.list).map(function (x) { return x.staffId; }).filter(function (id) { return !YK.judgeData[id]; });
-    var total = YK.last.list.length, prog = $('ykJudgeProg');
+    var target = ykSortList(YK.last.list).filter(function (x) { return !gsel || x.garden === gsel; });
+    if (force) target.forEach(function (x) { delete YK.judgeData[x.staffId]; });
+    var ids = target.map(function (x) { return x.staffId; }).filter(function (id) { return !YK.judgeData[id]; });
+    var total = target.length, prog = $('ykJudgeProg');
     ykJudgeFill();
     for (var k = 0; k < ids.length; k += 6) {
       if (run !== YK.judgeRun) return;   // 新しい読み込みが始まったら、古い方は止める
-      if (prog) prog.textContent = '判定中… ' + Object.keys(YK.judgeData).length + ' / ' + total + '人';
+      if (prog) prog.textContent = '判定中… ' + (total - ids.length + k) + ' / ' + total + '人';
       var r = await api({ action: 'ykJudgeBatch', ids: ids.slice(k, k + 6), asOf: YK.asOf });
       if (!r || !r.ok) { if (prog) prog.textContent = (r && r.msg) || '判定を読み込めませんでした'; return; }
       (r.items || []).forEach(function (it) { YK.judgeData[it.staffId] = it; });
       ykJudgeFill();
     }
-    if (run === YK.judgeRun && prog) prog.textContent = '判定は ' + YK.asOf + ' 時点です（' + total + '人）';
+    if (run === YK.judgeRun && prog) prog.textContent = (gsel || '全園') + '：' + YK.asOf + ' 時点の判定を読み込みました（' + total + '人）';
   };
   window.ykOpenJudge = async function (sid) {
     if (!ykIsAdmin()) return;
