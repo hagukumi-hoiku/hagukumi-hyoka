@@ -7688,10 +7688,6 @@ function openJikoCheckPrint() {
   sec.innerHTML =
     '<div class="page-title">🌴 有給管理</div>' +
     '<p class="page-sub">付与日数・有効期限・取得日を管理し、第41条に基づく「事前調整対象日数」と「年5日の時季指定」を確認します（理事長・園長・主任・統括リーダーのみ表示。付与や設定の変更は理事長のみ）。</p>' +
-    '<div id="ykTabs" style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px">' +
-      '<button class="btn btn-primary btn-sm" id="ykTabMain" onclick="ykShowTab(\'main\')">① 有給管理</button>' +
-      '<button class="btn btn-outline btn-sm yk-adm" id="ykTabJudge" onclick="ykShowTab(\'judge\')">② 各種判定</button>' +
-      '<button class="btn btn-outline btn-sm yk-adm" id="ykTabSet" onclick="ykOpenSettings()">③ 設定</button></div>' +
     '<div class="card" id="ykPaneMain">' +
       '<div class="card-title" style="justify-content:space-between;flex-wrap:wrap;gap:8px">' +
         '<span>職員別の有給状況</span>' +
@@ -7724,16 +7720,36 @@ function openJikoCheckPrint() {
       '</table></div>' +
       '<p class="yk-note" style="margin-top:10px">「事前調整対象」＝年度初めに1年以内で失効する残日数のうち、月1日（年12日）を超える分で、まだ消化されていない日数です。' +
       '時季変更権の行使そのものではなく、シフト作成時に園と協議して取得時期を調整する対象日数として表示します。</p>' +
-    '</div>' +
-    '<div class="card" id="ykPaneJudge" style="display:none">' +
-      '<div class="card-title"><span>各種判定（賞与・処遇改善手当①・昇給）</span></div>' +
-      '<p class="yk-note" style="margin-top:0">具体的な金額・係数・減額率は、このタブ（理事長のみ）に表示します。職員を選ぶと詳細を開きます。①のタブでは「対象／対象外」「減額あり／なし」だけを表示します。</p>' +
-      '<div class="table-wrap"><table><thead><tr><th>氏名</th><th>所属園</th><th>雇用区分</th><th></th></tr></thead><tbody id="ykJudgeRows"></tbody></table></div>' +
     '</div>';
   var navMy = document.createElement('li');
   navMy.id = 'nav-myyukyu'; navMy.style.display = 'none';
   navMy.innerHTML = '<button onclick="showSection(\'myyukyu\')">🌴 自分の有給</button>';
   if (navStaff && navStaff.parentNode) navStaff.parentNode.insertBefore(navMy, nav.nextSibling);
+
+  // ---------- 各種判定・初期値設定（理事長のみ）：有給管理の外に置く ----------
+  var navJ = document.createElement('li');
+  navJ.id = 'nav-yjudge'; navJ.style.display = 'none';
+  navJ.innerHTML = '<button onclick="showSection(\'yjudge\')">🧮 各種判定</button>';
+  var navS = document.createElement('li');
+  navS.id = 'nav-yksettings'; navS.style.display = 'none';
+  navS.innerHTML = '<button onclick="showSection(\'yksettings\')">🛠️ 初期値設定</button>';
+  var navY = $('nav-yukyu');
+  if (navY && navY.parentNode) { navY.parentNode.insertBefore(navJ, navY.nextSibling); navJ.parentNode.insertBefore(navS, navJ.nextSibling); }
+  var secJ = document.createElement('section');
+  secJ.id = 'sec-yjudge'; secJ.style.display = 'none';
+  secJ.innerHTML = '<div class="page-title">🧮 各種判定</div>' +
+    '<p class="page-sub">賞与・処遇改善手当①・昇給の判定を、金額・係数・減額率まで確認します（理事長のみ）。</p>' +
+    '<div class="card" id="ykPaneJudge">' +
+      '<div class="card-title"><span>各種判定（賞与・処遇改善手当①・昇給）</span></div>' +
+      '<p class="yk-note" style="margin-top:0">具体的な金額・係数・減額率は、この画面（理事長のみ）に表示します。職員を選ぶと詳細を開きます。有給管理の画面では「対象／対象外」「減額あり／なし」だけを表示します。</p>' +
+      '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 8px"><label><input type="checkbox" id="ykJudgeOnly" checked onchange="ykJudgeFill()"> 制約のある職員だけ表示（減額・対象外・昇給なし）</label><button class="btn btn-outline btn-sm" onclick="ykJudgeLoad(true)">判定をやり直す</button><span id="ykJudgeProg" class="yk-note"></span></div><div class="table-wrap"><table><thead><tr><th>氏名</th><th>所属園・雇用区分</th><th>判定</th><th></th></tr></thead><tbody id="ykJudgeRows"></tbody></table></div>' +
+    '</div>';
+  var secS = document.createElement('section');
+  secS.id = 'sec-yksettings'; secS.style.display = 'none';
+  secS.innerHTML = '<div class="page-title">🛠️ 初期値設定</div>' +
+    '<p class="page-sub">有給・賞与・昇給の判定に使う規程の数値、手当の金額、係数などの初期値を設定します（理事長のみ）。</p>' +
+    '<div class="card"><p class="yk-note" style="margin-top:0">変更した値は、すぐに判定へ反映されます。画面が開かないときは、下のボタンを押してください。</p>' +
+    '<button class="btn btn-primary" onclick="ykOpenSettings()">初期値設定を開く</button></div>';
   var secMy = document.createElement('section');
   secMy.id = 'sec-myyukyu'; secMy.style.display = 'none';
   secMy.innerHTML = '<div class="page-title">🌴 自分の有給</div>' +
@@ -7741,8 +7757,10 @@ function openJikoCheckPrint() {
     '<div class="card"><div class="card-title" id="ykMyTitle">自分の有給</div><div id="ykMyBody"><div class="yk-note">読み込み中…</div></div></div>';
   var main = $('mainContent');
   if (main) { main.appendChild(sec); main.appendChild(secMy); }
+  if (main) { main.appendChild(secJ); main.appendChild(secS); }
   if (typeof SECTIONS !== 'undefined' && SECTIONS.indexOf('yukyu') < 0) SECTIONS.push('yukyu');
   if (typeof SECTIONS !== 'undefined' && SECTIONS.indexOf('myyukyu') < 0) SECTIONS.push('myyukyu');
+  if (typeof SECTIONS !== 'undefined') { ['yjudge', 'yksettings'].forEach(function (k) { if (SECTIONS.indexOf(k) < 0) SECTIONS.push(k); }); }
 
   var modals = document.createElement('div');
   modals.innerHTML =
@@ -7788,7 +7806,7 @@ function openJikoCheckPrint() {
       '<div class="modal-body" id="ykJudgeDetail"></div>' +
       '<div class="modal-footer"><button class="btn btn-outline" onclick="ykCloseJudge()">閉じる</button></div></div></div>' +
     '<div class="modal-overlay" id="ykSettingsModal"><div class="modal">' +
-      '<div class="modal-header"><div class="modal-title">⚙ 有給管理の設定</div>' +
+      '<div class="modal-header"><div class="modal-title">🛠️ 初期値設定</div>' +
       '<button class="modal-close" onclick="ykCloseSettings()">✕</button></div>' +
       '<div class="modal-body" id="ykSettingsBody"></div>' +
       '<div class="modal-footer"><button class="btn btn-outline" onclick="ykCloseSettings()">閉じる</button>' +
@@ -7804,6 +7822,7 @@ function openJikoCheckPrint() {
   }
   function ykApplyNav() {
     var li = $('nav-yukyu'); if (li) li.style.display = ykCanUse() ? '' : 'none';
+    ['nav-yjudge', 'nav-yksettings'].forEach(function (id) { var x = $(id); if (x) x.style.display = ykIsAdmin() ? '' : 'none'; });
     // 職員用画面：公開範囲（テスト／全職員）はサーバーが判定する。管理用画面の権限がない職員だけ確認する
     var me = SESSION ? String(SESSION.staffId) : '';
     if (YK.myFor !== me) { YK.myFor = me; YK.myEnabled = undefined; YK.myAt = 0; }
@@ -7825,6 +7844,7 @@ function openJikoCheckPrint() {
   window.showSection = async function (name) {
     ykApplyNav();
     if (name === 'yukyu' && !ykCanUse()) { name = 'home'; }
+    if ((name === 'yjudge' || name === 'yksettings') && !ykIsAdmin()) { name = 'home'; }
     if (name === 'myyukyu' && !YK.myEnabled) { name = 'home'; }
     var r = await _orig.call(this, name);
     if (name === 'myyukyu') { ykOpenMy(); }
@@ -7832,9 +7852,15 @@ function openJikoCheckPrint() {
       ykApplyNav();
       if (!YK.asOf) YK.asOf = today();
       $('ykAsOf').value = YK.asOf;
-      ykShowTab('main');
       ykReload();
     }
+    if (name === 'yjudge') {
+      if (!YK.asOf) YK.asOf = today();
+      if ($('ykAsOf')) $('ykAsOf').value = YK.asOf;
+      if (!YK.last) await ykReload(false);
+      ykJudgeLoad(false);
+    }
+    if (name === 'yksettings') { ykOpenSettings(); }
     return r;
   };
 
@@ -7964,7 +7990,7 @@ function openJikoCheckPrint() {
   async function refreshDetail() {
     var r = await api({ action: 'ykGetDetail', targetStaffId: YK.detailId, asOf: YK.asOf || today() });
     var box = $('ykDetailBody'), top0 = box ? box.scrollTop : 0;
-    if (r.ok && $('ykJudgeModal') && $('ykJudgeModal').classList.contains('open')) { YK.judge = r; ykRenderJudge(); return; }
+    if (r.ok && $('ykJudgeModal') && $('ykJudgeModal').classList.contains('open')) { YK.judge = r; ykRenderJudge(); if (r.staff) { (YK.judgeData = YK.judgeData || {})[r.staff.staffId] = { staffId: r.staff.staffId, name: r.staff.name, garden: r.staff.garden, jobType: r.staff.jobType, employment: r.staff.employment, partBonus: r.partBonus, partAllowance: r.partAllowance, bonusEval: r.bonusEval, raiseEval: r.raiseEval }; ykJudgeFill(); } return; }
     if (r.ok) { YK.detail = r; renderDetail(); if (box) box.scrollTop = top0; }
   }
 
@@ -8243,28 +8269,83 @@ function openJikoCheckPrint() {
         var why = x[2] && x[2].length ? '<ul style="margin:4px 0 0 1.2em;padding:0">' + x[2].map(function (t) { return '<li class="yk-sub">' + e(t) + '</li>'; }).join('') + '</ul>' : '';
         return '<tr><td style="white-space:nowrap">' + x[0] + '</td><td>' + x[1] + why + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
-        '<p class="yk-note" style="margin-top:6px">具体的な金額・係数・減額率は「② 各種判定」に表示します（理事長のみ）。非常勤の昇給・賞与の一部は判定していません。</p>' +
+        '<p class="yk-note" style="margin-top:6px">具体的な金額・係数・減額率は、メニューの「各種判定」に表示します（理事長のみ）。非常勤の昇給・賞与の一部は判定していません。</p>' +
         (ykIsAdmin() && d.staff && (YK.mode || 'admin') === 'admin' ? '<button class="btn btn-outline btn-sm" onclick="ykOpenJudge(\'' + e(d.staff.staffId) + '\')">各種判定の詳細を開く</button>' : '') + '</div>';
     }
     return out;
   }
   // ---------- ②各種判定（理事長のみ）：金額・係数・減額率の詳細 ----------
-  window.ykShowTab = function (t) {
-    var j = t === 'judge' && ykIsAdmin();
-    $('ykPaneMain').style.display = j ? 'none' : '';
-    $('ykPaneJudge').style.display = j ? '' : 'none';
-    $('ykTabMain').className = 'btn btn-sm ' + (j ? 'btn-outline' : 'btn-primary');
-    $('ykTabJudge').className = 'btn btn-sm yk-adm ' + (j ? 'btn-primary' : 'btn-outline');
-    if (j) ykJudgeFill();
-  };
-  function ykJudgeFill() {
-    var r = YK.last, tb = $('ykJudgeRows');
-    if (!r || !r.list) { tb.innerHTML = '<tr><td colspan="4" style="color:var(--clr-text-s)">一覧を読み込み中です。少し待ってからもう一度開いてください。</td></tr>'; return; }
-    tb.innerHTML = ykSortList(r.list).map(function (x) {
-      return '<tr><td>' + e(x.name) + '</td><td>' + e(x.garden) + '</td><td>' + e(x.employment) + '</td>' +
-        '<td><button class="btn btn-outline btn-sm" onclick="ykOpenJudge(\'' + e(x.staffId) + '\')">判定を見る</button></td></tr>';
-    }).join('');
+  // 判定結果から「制約」の一覧を作る（管理画面用。金額・減額率は理事長の画面だけに出す）
+  function ykJudgeMarks(it) {
+    var m = [];
+    (it.partBonus || []).forEach(function (b) {
+      var lab = b.year + '年' + b.term + '賞与';
+      if (!b.eligible) m.push({ bad: 1, t: lab + '：対象外', w: (b.reasons || []) });
+      else if (b.baseRate > 0 || b.allowRate > 0) m.push({ bad: 1, t: lab + '：減額あり（基本分 −' + (b.baseRate || 0) + '％／手当 −' + (b.allowRate || 0) + '％）', w: [] });
+      else m.push({ bad: 0, t: lab + '：対象・減額なし', w: [] });
+    });
+    var pa = it.partAllowance;
+    if (pa) {
+      var pl = '手当①（' + pa.year + '年度12月）';
+      if (!pa.eligible) m.push({ bad: pa.inBonus ? 0 : 1, t: pl + '：' + (pa.inBonus ? '賞与に含めて支給' : '対象外'), w: pa.inBonus ? [] : (pa.reasons || []) });
+      else if (pa.rate > 0) m.push({ bad: 1, t: pl + '：減額あり（' + num4(pa.amount) + '円／減額前 ' + num4(pa.amountBeforeCut) + '円）', w: [] });
+      else m.push({ bad: 0, t: pl + '：対象・減額なし（' + num4(pa.amount) + '円）', w: [] });
+    }
+    (it.bonusEval || []).forEach(function (b) {
+      var lab = b.year + '年' + b.term + '賞与';
+      if (!b.eligible) m.push({ bad: 1, t: lab + '：対象外', w: (b.reasons || []).map(function (x) { return x.text || x; }) });
+      else if (b.absRate > 0) m.push({ bad: 1, t: lab + '：減額あり', w: (b.notes || []).map(function (x) { return x.text || x; }) });
+      else m.push({ bad: 0, t: lab + '：対象・減額なし', w: [] });
+    });
+    var r = it.raiseEval;
+    if (r) {
+      var lab2 = '昇給（' + r.date + '）';
+      if (r.status === 'none') m.push({ bad: 1, t: lab2 + '：昇給しない（原則）', w: (r.stops || []).map(function (s) { return s.text; }) });
+      else if (r.status === 'cap') m.push({ bad: 1, t: lab2 + '：昇給は ' + r.cap + ' を上限', w: (r.stops || []).map(function (s) { return s.text; }) });
+      else m.push({ bad: 0, t: lab2 + '：昇給あり', w: [] });
+    }
+    return m;
   }
+  function ykJudgeFill() {
+    var tb = $('ykJudgeRows'); if (!tb) return;
+    var r = YK.last, D = YK.judgeData || {};
+    if (!r || !r.list) { tb.innerHTML = '<tr><td colspan="4" style="color:var(--clr-text-s)">一覧を読み込み中です。</td></tr>'; return; }
+    var only = $('ykJudgeOnly') && $('ykJudgeOnly').checked, rows = '', shown = 0;
+    ykSortList(r.list).forEach(function (x) {
+      var it = D[x.staffId], head = '<td>' + e(x.name) + '</td><td>' + e(x.garden) + '・' + e(x.employment) + '</td>';
+      var btn = '<td><button class="btn btn-outline btn-sm" onclick="ykOpenJudge(\'' + e(x.staffId) + '\')">詳細</button></td>';
+      if (!it) { if (!only) { rows += '<tr>' + head + '<td class="yk-sub">判定中…</td>' + btn + '</tr>'; shown++; } return; }
+      var m = ykJudgeMarks(it), lim = it.err ? true : m.some(function (z) { return z.bad; });
+      if (only && !lim) return;
+      shown++;
+      var cell = it.err ? '<span style="color:#a93226">判定できませんでした：' + e(it.err) + '</span>' :
+        (m.length ? m.map(function (z) {
+          return '<div>' + badge(z.bad ? 'danger' : 'success', z.bad ? '制約' : 'なし') + ' ' + e(z.t) +
+            (z.w.length ? '<ul style="margin:2px 0 4px 1.2em;padding:0">' + z.w.map(function (t) { return '<li class="yk-sub">' + e(t) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
+        }).join('') : '<span class="yk-sub">判定の対象となる項目はありません</span>');
+      rows += '<tr>' + head + '<td>' + cell + '</td>' + btn + '</tr>';
+    });
+    tb.innerHTML = rows || '<tr><td colspan="4" style="color:var(--clr-text-s)">' + (only ? '制約のある職員はいません（または、判定中です）。' : '対象の職員がいません。') + '</td></tr>';
+  }
+  window.ykJudgeFill = ykJudgeFill;
+  // 全職員の判定を、少しずつ（6人ずつ）読み込みながら表示する
+  window.ykJudgeLoad = async function (force) {
+    if (!YK.last || !YK.last.list) return;
+    if (force || !YK.judgeData || YK.judgeAsOf !== YK.asOf) { YK.judgeData = {}; YK.judgeAsOf = YK.asOf; }
+    var run = YK.judgeRun = (YK.judgeRun || 0) + 1;
+    var ids = ykSortList(YK.last.list).map(function (x) { return x.staffId; }).filter(function (id) { return !YK.judgeData[id]; });
+    var total = YK.last.list.length, prog = $('ykJudgeProg');
+    ykJudgeFill();
+    for (var k = 0; k < ids.length; k += 6) {
+      if (run !== YK.judgeRun) return;   // 新しい読み込みが始まったら、古い方は止める
+      if (prog) prog.textContent = '判定中… ' + Object.keys(YK.judgeData).length + ' / ' + total + '人';
+      var r = await api({ action: 'ykJudgeBatch', ids: ids.slice(k, k + 6), asOf: YK.asOf });
+      if (!r || !r.ok) { if (prog) prog.textContent = (r && r.msg) || '判定を読み込めませんでした'; return; }
+      (r.items || []).forEach(function (it) { YK.judgeData[it.staffId] = it; });
+      ykJudgeFill();
+    }
+    if (run === YK.judgeRun && prog) prog.textContent = '判定は ' + YK.asOf + ' 時点です（' + total + '人）';
+  };
   window.ykOpenJudge = async function (sid) {
     if (!ykIsAdmin()) return;
     YK.detailId = sid;
