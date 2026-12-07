@@ -1008,6 +1008,7 @@ tr.rank-gap-row > td { background: #fdecec; }
       <section id="sec-settings" style="display:none">
         <div class="page-title">⚙️ 設定</div>
         <p class="page-sub">評価の時期・アナウンス・提出期限などを設定します。</p>
+        <div class="card"><div class="card-title" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><span>⏱️ 計測記録（理事長のみ）</span><span><select id="perfRole" class="fselect" style="width:auto;display:inline-block" onchange="perfRender()"><option value="">全員</option><option value="staff">一般職員</option><option value="syunin">主任</option><option value="encho">園長</option><option value="admin">理事長</option></select> <button class="btn btn-outline btn-sm" onclick="perfRender()">更新</button> <button class="btn btn-outline btn-sm" onclick="perfClear()">記録を消す</button></span></div><p class="fhelp" style="margin:0 0 6px">全職員の操作の所要時間を、シート「計測記録」に保存しています。この表示は理事長だけです。</p><div id="perfBox"></div></div>
         <div class="card">
           <div class="card-title">🗓️ 評価スケジュール</div>
           <div class="frow">
@@ -1934,6 +1935,51 @@ const SCORE_LEGEND_HTML = (function() {
     + '</div>';
 })();
 let _apiPending = 0; // 同時進行中のAPI数（並列呼び出し対応）
+// ===== 計測記録：全職員の操作時間をまとめてサーバーに送り、理事長だけが設定画面で見る =====
+window._PERF_PENDING = [];
+function perfRecord_(action, total, data) {
+  if (action === 'perfSend' || action === 'perfGet' || action === 'perfClear') return;
+  window._PERF_PENDING.push({ at: new Date().toISOString(), action: action, total: total, server: data && data._ms !== undefined ? Number(data._ms) : null, steps: (data && data._steps) || null });
+  if (window._PERF_PENDING.length >= 10) perfFlush_();
+}
+function perfFlush_() {
+  if (!SESSION || !window._PERF_PENDING.length) return;
+  var items = window._PERF_PENDING; window._PERF_PENDING = [];
+  try {
+    fetch(GAS_URL, { method: 'POST', keepalive: true, body: JSON.stringify({ action: 'perfSend', token: SESSION.token, staffId: SESSION.staffId, items: items }) }).catch(function () {});
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') perfFlush_(); });
+window.perfRender = async function () {
+  var box = document.getElementById('perfBox'); if (!box || !SESSION || SESSION.role !== 'admin') return;
+  box.innerHTML = '<p class="fhelp">読み込み中…</p>';
+  perfFlush_();
+  await new Promise(function (r) { setTimeout(r, 1500); });   // 直前の送信が保存されるのを少し待つ
+  var r = await api({ action: 'perfGet' });
+  if (!r.ok) { box.innerHTML = '<p class="fhelp">' + (r.msg || '読み込めませんでした') + '</p>'; return; }
+  var want = (document.getElementById('perfRole') || {}).value || '';
+  var L = (r.rows || []).filter(function (x) { return !want || x[3] === want; });
+  if (!L.length) { box.innerHTML = '<p class="fhelp">この条件の記録がまだありません。</p>'; return; }
+  var s = function (v) { return v === null || v === '' || isNaN(v) ? '—' : (v / 1000).toFixed(2) + '秒'; };
+  var avg = function (a) { return a.length ? a.reduce(function (p, c) { return p + c; }, 0) / a.length : null; };
+  var by = {};
+  L.forEach(function (x) { var b = by[x[5]] = by[x[5]] || { n: 0, tot: [], srv: [] }; b.n++; b.tot.push(Number(x[6])); if (x[7] !== '') b.srv.push(Number(x[7])); });
+  var rows = Object.keys(by).map(function (k) { var b = by[k]; return { k: k, n: b.n, tot: avg(b.tot), srv: avg(b.srv), max: Math.max.apply(null, b.tot) }; }).sort(function (a, b) { return b.tot - a.tot; });
+  var lg = L.filter(function (x) { return x[5] === 'login' && x[8] !== ''; });
+  var h = '<p class="fhelp" style="margin:0 0 6px">対象 ' + L.length + ' 件（直近3000件まで保存）</p>';
+  if (lg.length) {
+    var t = avg(lg.map(function (x) { return Number(x[6]); })), sv = avg(lg.map(function (x) { return Number(x[7]); }));
+    h += '<p style="margin:0 0 8px"><strong>ログインの内訳（平均・' + lg.length + '回）</strong>　全体 ' + s(t) + '＝GAS処理 ' + s(sv) + '（職員マスタ ' + s(avg(lg.map(function (x) { return Number(x[8]); }))) + '／設定 ' + s(avg(lg.map(function (x) { return Number(x[9]); }))) + '／自己評価の先読み ' + s(avg(lg.map(function (x) { return Number(x[10]); }))) + '）＋通信・GAS起動 ' + s(t - sv) + '</p>';
+  }
+  h += '<div class="table-wrap"><table><thead><tr><th>処理</th><th>回数</th><th>全体（平均）</th><th>GAS処理（平均）</th><th>通信・起動（平均）</th><th>最大</th></tr></thead><tbody>' +
+    rows.map(function (x) { return '<tr><td>' + x.k + '</td><td>' + x.n + '</td><td>' + s(x.tot) + '</td><td>' + s(x.srv) + '</td><td>' + s(x.srv === null ? null : x.tot - x.srv) + '</td><td>' + s(x.max) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+    '<p class="fhelp">「通信・起動」が大きいときは、GASの起動待ちや回線が原因です。「GAS処理」が大きいときは、スプレッドシートの読み込みや計算が原因です。</p>';
+  box.innerHTML = h;
+};
+window.perfClear = async function () {
+  if (!confirm('計測記録をすべて消します。よろしいですか。')) return;
+  await api({ action: 'perfClear' }); perfRender();
+};
 async function api(payload) {
   if (SESSION) { payload.token = SESSION.token; payload.staffId = SESSION.staffId; }
   _apiPending++;
@@ -1946,6 +1992,7 @@ async function api(payload) {
     });
     const _data = await r.json();
     // 計測: total=通信込みの全体 / server=GAS内の処理時間。差分が GAS 側の起動・転送オーバーヘッド
+    perfRecord_(payload.action, Math.round(performance.now() - _t0), _data);
     console.log('[api] ' + payload.action + '  total=' + Math.round(performance.now() - _t0) + 'ms  server=' + (_data && _data._ms !== undefined ? _data._ms : '?') + 'ms  gas=' + (_data && _data._ver ? _data._ver : '旧版?') + (_data && _data._sec ? '  内訳(ms)=' + JSON.stringify(_data._sec) : ''));
     return _data;
   } catch(e) {
@@ -1969,6 +2016,7 @@ async function doLogin() {
 
   const r = await api({ action: 'login', loginId, password });
   if (!r.ok) { document.getElementById('loginErr').textContent = r.msg; return; }
+  delete r._steps;
 
   // login レスポンスに同梱された設定・自己評価を取り込む（往復回数の削減）
   window._settingsFromLogin = !!(r.settings && typeof r.settings === 'object');
@@ -1983,6 +2031,7 @@ async function doLogin() {
 }
 
 function doLogout() {
+  perfFlush_();
   SESSION = null; SETTINGS = {}; currentRecord = null;
   showPage('loginPage');
   document.getElementById('loginId').value = '';
@@ -2131,7 +2180,7 @@ async function showSection(name) {
     loadEvalList();
   }
   if (name === 'staff')    loadStaffList();
-  if (name === 'settings') loadSettings();
+  if (name === 'settings') { loadSettings(); if (typeof perfRender === 'function') perfRender(); }
   if (name === 'bonus')    loadBonusSection();
   if (name === 'jisshi')   loadJisshiSection();
   if (name === 'jikocheck') loadJikoCheckSection();
@@ -7639,7 +7688,11 @@ function openJikoCheckPrint() {
   sec.innerHTML =
     '<div class="page-title">🌴 有給管理</div>' +
     '<p class="page-sub">付与日数・有効期限・取得日を管理し、第41条に基づく「事前調整対象日数」と「年5日の時季指定」を確認します（理事長・園長・主任・統括リーダーのみ表示。付与や設定の変更は理事長のみ）。</p>' +
-    '<div class="card">' +
+    '<div id="ykTabs" style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px">' +
+      '<button class="btn btn-primary btn-sm" id="ykTabMain" onclick="ykShowTab(\'main\')">① 有給管理</button>' +
+      '<button class="btn btn-outline btn-sm yk-adm" id="ykTabJudge" onclick="ykShowTab(\'judge\')">② 各種判定</button>' +
+      '<button class="btn btn-outline btn-sm yk-adm" id="ykTabSet" onclick="ykOpenSettings()">③ 設定</button></div>' +
+    '<div class="card" id="ykPaneMain">' +
       '<div class="card-title" style="justify-content:space-between;flex-wrap:wrap;gap:8px">' +
         '<span>職員別の有給状況</span>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
@@ -7658,7 +7711,6 @@ function openJikoCheckPrint() {
           '<button class="btn btn-primary btn-sm" onclick="ykOpenAttGrid()">🗓 月次の出勤入力</button>' +
           '<button class="btn btn-outline btn-sm" onclick="ykOpenLedgerSel()">📄 有給簿（選択した職員）</button>' +
           '<button class="btn btn-outline btn-sm yk-adm" id="ykPubChip" onclick="ykOpenSettings()" title="公開・非公開は設定で切り替えます"></button>' +
-          '<button class="btn btn-outline btn-sm yk-adm" onclick="ykOpenSettings()">⚙ 設定</button>' +
           '<button class="btn btn-outline btn-sm" id="ykBlkBtn" style="display:none" onclick="ykOpenBlackouts()" title="自園の繁忙期を設定します">📅 繁忙期の設定</button>' +
           '<button class="btn btn-primary btn-sm" id="ykBulkBlkBtn" onclick="ykOpenBlkBulk()" title="特別繁忙期ごとに、職員の全休かどうかをまとめて確認します">📋 繁忙期の一括確認</button>' +
         '</div>' +
@@ -7672,6 +7724,11 @@ function openJikoCheckPrint() {
       '</table></div>' +
       '<p class="yk-note" style="margin-top:10px">「事前調整対象」＝年度初めに1年以内で失効する残日数のうち、月1日（年12日）を超える分で、まだ消化されていない日数です。' +
       '時季変更権の行使そのものではなく、シフト作成時に園と協議して取得時期を調整する対象日数として表示します。</p>' +
+    '</div>' +
+    '<div class="card" id="ykPaneJudge" style="display:none">' +
+      '<div class="card-title"><span>各種判定（賞与・処遇改善手当①・昇給）</span></div>' +
+      '<p class="yk-note" style="margin-top:0">具体的な金額・係数・減額率は、このタブ（理事長のみ）に表示します。職員を選ぶと詳細を開きます。①のタブでは「対象／対象外」「減額あり／なし」だけを表示します。</p>' +
+      '<div class="table-wrap"><table><thead><tr><th>氏名</th><th>所属園</th><th>雇用区分</th><th></th></tr></thead><tbody id="ykJudgeRows"></tbody></table></div>' +
     '</div>';
   var navMy = document.createElement('li');
   navMy.id = 'nav-myyukyu'; navMy.style.display = 'none';
@@ -7726,6 +7783,10 @@ function openJikoCheckPrint() {
       '<div class="modal-body" id="ykBlkBulkBody"></div>' +
       '<div class="modal-footer"><button class="btn btn-outline" onclick="ykCloseBlkBulk()">閉じる</button>' +
       '<button class="btn btn-primary" onclick="ykBlkBulkSave()">保存</button></div></div></div>' +
+    '<div class="modal-overlay" id="ykJudgeModal"><div class="modal wide" style="max-width:1000px">' +
+      '<div class="modal-header"><div class="modal-title" id="ykJudgeTitle">各種判定</div><button class="modal-close" onclick="ykCloseJudge()">✕</button></div>' +
+      '<div class="modal-body" id="ykJudgeDetail"></div>' +
+      '<div class="modal-footer"><button class="btn btn-outline" onclick="ykCloseJudge()">閉じる</button></div></div></div>' +
     '<div class="modal-overlay" id="ykSettingsModal"><div class="modal">' +
       '<div class="modal-header"><div class="modal-title">⚙ 有給管理の設定</div>' +
       '<button class="modal-close" onclick="ykCloseSettings()">✕</button></div>' +
@@ -7771,6 +7832,7 @@ function openJikoCheckPrint() {
       ykApplyNav();
       if (!YK.asOf) YK.asOf = today();
       $('ykAsOf').value = YK.asOf;
+      ykShowTab('main');
       ykReload();
     }
     return r;
@@ -7902,6 +7964,7 @@ function openJikoCheckPrint() {
   async function refreshDetail() {
     var r = await api({ action: 'ykGetDetail', targetStaffId: YK.detailId, asOf: YK.asOf || today() });
     var box = $('ykDetailBody'), top0 = box ? box.scrollTop : 0;
+    if (r.ok && $('ykJudgeModal') && $('ykJudgeModal').classList.contains('open')) { YK.judge = r; ykRenderJudge(); return; }
     if (r.ok) { YK.detail = r; renderDetail(); if (box) box.scrollTop = top0; }
   }
 
@@ -8083,7 +8146,7 @@ function openJikoCheckPrint() {
       out += '<div class="yk-box"><h4>賞与の対象判定・減額（第26条）</h4>' +
         '<p class="yk-note" style="margin-top:0">支給基準日（7月1日・12月1日）に在籍し、「算定期間のすべてが休業で出勤が0日」「新規採用者の対象期間中の出勤率10%未満（第10項）」に当たらない人を対象とします。' +
         '<strong>算定期間の累計欠勤率が10％以上</strong>のときは、支給割合から累計欠勤率に相当する割合を減じます（第4項。係数＝在職期間の支給割合×(1−累計欠勤率)）。産休・育休・労災・有給・特別休暇は欠勤に算入しません（第61条の2 3項）。' +
-        '利用者数による係数（第6項）、復帰祝金（第7項）、土曜勤務免除・短時間勤務・シフト変更の調整（第11〜13項）は個別の判断のため、判定していません。評価（自己評価・賞与評価）の除外への自動反映は <strong>' + (auto ? 'オン' : 'オフ') + '</strong> です。</p>' +
+        '利用者数による係数（第6項）は設定で「適用する」をオンにしたときに掛けます。復帰祝金（第7項）・土曜勤務の免除（第11項）・勤務シフトの免除（第13項）は、下の「賞与・手当①の個別設定」に登録した内容で計算します。短時間勤務の調整（第12項）は判定していません。評価（自己評価・賞与評価）の除外への自動反映は <strong>' + (auto ? 'オン' : 'オフ') + '</strong> です。</p>' +
         d.bonusEval.map(function (b) {
           var reasons = (b.reasons || []).map(function (r) { return '<li style="color:#b00020">' + e(r.text) + (r.art ? '<span class="yk-sub">（' + e(r.art) + '）</span>' : '') + '</li>'; }).join('');
           var notes = (b.notes || []).map(function (n) { return '<li>' + e(n) + '</li>'; }).join('');
@@ -8118,10 +8181,113 @@ function openJikoCheckPrint() {
         '<label style="margin-right:12px"><input type="checkbox" id="rfCap"' + has('上限') + (admin ? '' : ' disabled') + '> 号俸の上限に到達（第7条1項）</label>' +
         '<label><input type="checkbox" id="rfDo"' + has('実施') + (admin ? '' : ' disabled') + '> 例外として昇給を実施する</label>' +
         (admin ? '<div style="margin-top:6px"><button class="btn btn-primary btn-sm" onclick="ykSaveRaiseFlagsUi(' + r.year + ')">個別設定を保存</button></div>' : '') + '</div>' +
-        '<p class="yk-note" style="margin-top:6px">非常勤の昇給・賞与は判定していません。「昇給しない」は原則であり、最終判断は理事長が行います。出勤月数は、月の初日から在籍していて勤務した月を数えます。育児・介護休業中でも、判定期間に出勤があれば対象です（判定期間のすべてが休業で出勤0日の場合は対象外）。</p></div>';
+        '<p class="yk-note" style="margin-top:6px">非常勤の昇給は判定していません。「昇給しない」は原則であり、最終判断は理事長が行います。出勤月数は、月の初日から在籍していて勤務した月を数えます。育児・介護休業中でも、判定期間に出勤があれば対象です（判定期間のすべてが休業で出勤0日の場合は対象外）。</p></div>';
+    }
+
+    // 賞与・手当①の個別設定（理事長のみ。アプリで判定できない事情を登録する）
+    var bfRows = [], seenBf = {};
+    (d.bonusEval || []).forEach(function (b) { bfRows.push({ kind: 'reg', year: b.year, term: b.term, label: b.year + '年 ' + b.term + '賞与（正規）' }); });
+    (d.partBonus || []).forEach(function (b) { var k = b.year + '|' + b.term; if (!seenBf[k]) { seenBf[k] = 1; bfRows.push({ kind: 'part', year: b.year, term: b.term, label: b.year + '年 ' + b.term + '賞与' + (b.term === '12月' ? '・処遇改善手当①' : '') + '（非常勤）' }); } });
+    if (d.partAllowance && !seenBf[d.partAllowance.year + '|12月']) bfRows.push({ kind: 'part', year: d.partAllowance.year, term: '12月', label: '処遇改善手当①（' + d.partAllowance.year + '年度12月）' });
+    YK.bfRows = bfRows;
+    if (bfRows.length && ykIsAdmin()) {
+      out += '<div class="yk-box"><h4>賞与・手当①の個別設定</h4><p class="yk-note" style="margin-top:0">アプリで判定できない事情を、賞与の期ごとに登録します（理事長のみ）。登録すると、上の判定と金額・係数に反映します。</p>' +
+        bfRows.map(function (x, i) {
+          var f = (d.bonusFlags || {})[x.year + '|' + x.term] || {}, c = function (v) { return v ? ' checked' : ''; }, id = function (s) { return 'bf' + i + '_' + s; };
+          var ctl = x.kind === 'reg'
+            ? '<label style="margin-right:12px"><input type="checkbox" id="' + id('sat') + '"' + c(f.satFree) + '> 土曜勤務の免除を受けている（第11項）</label>' +
+              '<label style="margin-right:12px">免除を受ける勤務シフトの数（第13項） <input type="number" min="0" max="10" class="finput" id="' + id('shift') + '" style="width:70px;display:inline-block" value="' + e(String(f.shiftN || 0)) + '"></label>' +
+              '<label>復帰後の働き方（第7項） <select class="fselect" id="' + id('ret') + '" style="width:260px;display:inline-block">' +
+                [['', '未設定（育休前と同じ働き方として扱う）'], ['same', '育休前と同じ働き方で復帰'], ['diff', '異なる働き方で復帰'], ['transfer', '復帰祝金を支給しない']].map(function (o) { return '<option value="' + o[0] + '"' + ((f.returnStyle || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>'
+            : '<label style="margin-right:12px"><input type="checkbox" id="' + id('ag') + '"' + c(f.agency) + '> 有料人材紹介経由の初回（別表3 注4）</label>' +
+              '<label style="margin-right:12px"><input type="checkbox" id="' + id('lv') + '"' + c(f.leaving) + '> 賞与の支給月に退職（注5）</label>' +
+              '<label><input type="checkbox" id="' + id('lp') + '"' + c(f.leavingPay) + '> 理事長が手当①を支給すると判断（注5）</label>';
+          return '<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--clr-border)"><strong>' + e(x.label) + '</strong><div style="margin-top:4px">' + ctl +
+            ' <button class="btn btn-primary btn-sm" onclick="ykSaveBonusFlagsUi(' + i + ')">保存</button></div></div>';
+        }).join('') + '</div>';
     }
     return out;
   }
+
+  // ---------- ①用：賞与・手当①・昇給は「結果だけ」を表示（金額・係数は②の各種判定へ） ----------
+  function bonusRaiseSummaryHtml(d) {
+    if (!d.bonusEval && !d.raiseEval && !d.partBonus && !d.partAllowance && !(d.leaves && d.leaves.length)) return '';
+    var out = '';
+    if (d.leaves && d.leaves.length) {
+      out += '<div class="yk-box"><h4>休業期間（職員マスタで登録）</h4>' + d.leaves.map(function (l) {
+        return '<div>' + e(l.type) + '　' + e(l.start) + ' 〜 ' + (l.end ? e(l.end) : '<strong>継続中</strong>') + '　' + (l.excl ? '<span style="color:#1b6b3a">欠勤に算入しない</span>' : '<span style="color:#b00020">欠勤に算入する</span>') + '</div>';
+      }).join('') + '<p class="yk-note" style="margin-top:6px">登録・修正は、職員マスタの「休業期間」から行います。</p></div>';
+    }
+    var rows = [];
+    var cutB = function (c) { return c ? badge('danger', '減額あり') : badge('success', '減額なし'); };
+    (d.partBonus || []).forEach(function (b) {
+      var cut = b.cut !== undefined ? b.cut : (b.baseRate > 0 || b.allowRate > 0);
+      rows.push([e(b.year) + '年 ' + e(b.term) + '賞与（非常勤）', b.eligible ? badge('success', '対象') + ' ' + cutB(cut) + (b.provisional ? ' ' + badge('warning', '暫定') : '') : badge('info', '対象外'), b.eligible ? '' : (b.reasons || [])]);
+    });
+    var pa = d.partAllowance;
+    if (pa) {
+      var cutA = pa.cut !== undefined ? pa.cut : pa.rate > 0;
+      rows.push(['処遇改善手当①（' + e(pa.year) + '年度・12月）', pa.eligible ? badge('success', '対象') + ' ' + cutB(cutA) + (pa.provisional ? ' ' + badge('warning', '暫定') : '') : badge('info', pa.inBonus ? '賞与に含めて支給' : '対象外'), pa.eligible ? '' : (pa.reasons || [])]);
+    }
+    (d.bonusEval || []).forEach(function (b) {
+      var cut = b.cut !== undefined ? b.cut : b.absRate > 0;
+      rows.push([e(b.year) + '年 ' + e(b.term) + '賞与（正規）', b.eligible ? badge('success', '対象') + ' ' + cutB(cut) : badge('info', '対象外'), b.eligible ? '' : (b.reasons || []).map(function (x) { return x.text || x; })]);
+    });
+    var r = d.raiseEval;
+    if (r) {
+      var st = r.status === 'none' ? badge('danger', '昇給しない（原則）') : r.status === 'cap' ? badge('warning', '昇給は ' + e(r.cap) + ' を上限') : r.status === 'override' ? badge('info', '例外として昇給を実施') : badge('success', '昇給あり');
+      rows.push(['昇給（' + e(r.date) + '）', st + (r.provisional ? ' ' + badge('warning', '暫定') : ''), (r.stops || []).map(function (s) { return s.text; })]);
+    }
+    if (rows.length) {
+      out += '<div class="yk-box"><h4>賞与・手当①・昇給の判定（結果のみ）</h4><div class="table-wrap"><table><tbody>' + rows.map(function (x) {
+        var why = x[2] && x[2].length ? '<ul style="margin:4px 0 0 1.2em;padding:0">' + x[2].map(function (t) { return '<li class="yk-sub">' + e(t) + '</li>'; }).join('') + '</ul>' : '';
+        return '<tr><td style="white-space:nowrap">' + x[0] + '</td><td>' + x[1] + why + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+        '<p class="yk-note" style="margin-top:6px">具体的な金額・係数・減額率は「② 各種判定」に表示します（理事長のみ）。非常勤の昇給・賞与の一部は判定していません。</p>' +
+        (ykIsAdmin() && d.staff && (YK.mode || 'admin') === 'admin' ? '<button class="btn btn-outline btn-sm" onclick="ykOpenJudge(\'' + e(d.staff.staffId) + '\')">各種判定の詳細を開く</button>' : '') + '</div>';
+    }
+    return out;
+  }
+  // ---------- ②各種判定（理事長のみ）：金額・係数・減額率の詳細 ----------
+  window.ykShowTab = function (t) {
+    var j = t === 'judge' && ykIsAdmin();
+    $('ykPaneMain').style.display = j ? 'none' : '';
+    $('ykPaneJudge').style.display = j ? '' : 'none';
+    $('ykTabMain').className = 'btn btn-sm ' + (j ? 'btn-outline' : 'btn-primary');
+    $('ykTabJudge').className = 'btn btn-sm yk-adm ' + (j ? 'btn-primary' : 'btn-outline');
+    if (j) ykJudgeFill();
+  };
+  function ykJudgeFill() {
+    var r = YK.last, tb = $('ykJudgeRows');
+    if (!r || !r.list) { tb.innerHTML = '<tr><td colspan="4" style="color:var(--clr-text-s)">一覧を読み込み中です。少し待ってからもう一度開いてください。</td></tr>'; return; }
+    tb.innerHTML = ykSortList(r.list).map(function (x) {
+      return '<tr><td>' + e(x.name) + '</td><td>' + e(x.garden) + '</td><td>' + e(x.employment) + '</td>' +
+        '<td><button class="btn btn-outline btn-sm" onclick="ykOpenJudge(\'' + e(x.staffId) + '\')">判定を見る</button></td></tr>';
+    }).join('');
+  }
+  window.ykOpenJudge = async function (sid) {
+    if (!ykIsAdmin()) return;
+    YK.detailId = sid;
+    var r = await api({ action: 'ykGetDetail', targetStaffId: sid, asOf: YK.asOf || today() });
+    if (!r.ok) { toast(r.msg || '読み込みに失敗しました', 'error'); return; }
+    YK.judge = r; ykRenderJudge(); $('ykJudgeModal').classList.add('open');
+  };
+  window.ykCloseJudge = function () { $('ykJudgeModal').classList.remove('open'); };
+  function ykRenderJudge() {
+    var d = YK.judge, st = d.staff;
+    $('ykJudgeTitle').textContent = '各種判定　' + st.name + '（' + st.garden + '・' + st.employment + '）　基準日 ' + d.asOf;
+    $('ykJudgeDetail').innerHTML = bonusRaiseHtml(d) || '<div class="yk-note">この職員には、判定の対象となる項目がありません。</div>';
+  }
+
+  window.ykSaveBonusFlagsUi = async function (i) {
+    var x = (YK.bfRows || [])[i]; if (!x) return;
+    var q = function (s) { return $('bf' + i + '_' + s); };
+    var f = x.kind === 'reg' ? { satFree: q('sat').checked, shiftN: Number(q('shift').value) || 0, returnStyle: q('ret').value }
+                             : { agency: q('ag').checked, leaving: q('lv').checked, leavingPay: q('lp').checked };
+    var r = await api({ action: 'ykSaveBonusFlags', targetStaffId: YK.detailId, year: String(x.year), term: x.term, flags: f });
+    toast(r.msg || (r.ok ? '保存しました' : '保存できませんでした'), r.ok ? 'success' : 'error');
+    if (r.ok) refreshDetail();
+  };
   window.ykSaveRaiseFlagsUi = async function (year) {
     var flags = [];
     if ($('rfSanction').checked) flags.push('制裁'); if ($('rfChair').checked) flags.push('理事長'); if ($('rfCap').checked) flags.push('上限'); if ($('rfDo').checked) flags.push('実施');
@@ -8412,7 +8578,7 @@ function openJikoCheckPrint() {
       legalAdjHtml(c) +
       '</div></div>';
     h += blkPointsHtml(d) + blackoutNoteHtml(d);
-    h += bonusRaiseHtml(d);
+    h += bonusRaiseSummaryHtml(d);
     h += attendBoxHtml(d);
 
     // 有給の設定（付与区分＝非常勤のみ／1日の所定労働時間＝全員）
@@ -9146,6 +9312,7 @@ function openJikoCheckPrint() {
       '<div style="margin-top:6px"><label class="flabel">非公開のときも見られるログインID（テスト用・カンマ区切り）</label><input type="text" class="finput" id="yksMyIds" style="width:300px" value="' + e((s.my_view_ids || []).join(',')) + '"></div>' +
       '<label style="display:block;margin-top:8px;font-size:.88rem"><input type="checkbox" id="yksMyObl"' + (s.my_show_obligation ? ' checked' : '') + '> 職員用の画面に「年5日の時季指定」を表示する（初期設定は非表示）</label>' +
       '<p class="yk-note" style="margin-top:4px">テスト用のログインIDは、<strong>在籍にしている間だけ</strong>非公開中も表示されます（退職にすると見られなくなります）。表示のみの画面で、操作はできません。</p></div>' +
+      ykRegHtml(s) +
       '<div style="font-size:.85rem;font-weight:700;margin:14px 0 6px">非常勤の賞与の構成（基準額に乗じる月数・別表3(1)）</div>' +
       '<div style="display:grid;grid-template-columns:auto 1fr 1fr;gap:6px 10px;align-items:center;max-width:460px"><span></span><span class="yk-sub">基本分</span><span class="yk-sub">処遇改善手当①分</span>' +
       '<span>7月</span><input type="number" id="yksB7" class="finput" min="0" max="12" step="0.05" value="' + e(String(s.part_bonus_base_7 !== undefined ? s.part_bonus_base_7 : 0.5)) + '"><input type="number" id="yksA7" class="finput" min="0" max="12" step="0.05" value="' + e(String(s.part_bonus_allow_7 !== undefined ? s.part_bonus_allow_7 : 0)) + '">' +
@@ -9204,6 +9371,42 @@ function openJikoCheckPrint() {
     });
     $('yksBlackouts').appendChild(row);
   };
+  // ---------- 規程の数値（金額・係数・段階）／利用者数による係数 ----------
+  var REG_UI = [
+    { t: '正規の賞与：在職期間に応じた支給割合（第26条8項）', n: '対象期間の全期間に在職しない職員。採用日が対象期間の何か月目か', items: [['bonus_rate_1', '1か月目', '%'], ['bonus_rate_2', '2か月目', '%'], ['bonus_rate_3', '3か月目', '%'], ['bonus_rate_4', '4か月目', '%'], ['bonus_rate_5', '5か月目', '%'], ['bonus_rate_6', '6か月目', '%']] },
+    { t: '正規の賞与：利用者数÷定員による係数（第26条6項）', n: '「適用する」をオンにした場合だけ、賞与に係数を掛けます。段階の境目（％）以上のとき、その段階の係数です', items: [['usage_th_1', '段階1：利用者数÷定員が', '%以上'], ['usage_coef_1', '　段階1の係数', ''], ['usage_th_2', '段階2：利用者数÷定員が', '%以上'], ['usage_coef_2', '　段階2の係数', ''], ['usage_th_3', '段階3：利用者数÷定員が', '%以上'], ['usage_coef_3', '　段階3の係数', '']] },
+    { t: '判定の基準（欠勤率・出勤率・月数など）', n: '規程の基準値です。変えると、欠勤率・出勤率・賞与・昇給の判定にすぐ反映します。画面の説明文の数字は、変更しても書き換わらないものがあります', items: [['absent_pct', '欠勤率の基準（この％以上で、減額・請求制限・昇給なし）', '%以上'], ['attend_pct', '年休付与の出勤率の基準（この％以上で付与）', '%以上'], ['newhire_attend_pct', '新規採用者の賞与の出勤率の基準（第26条10項）', '%以上'], ['min_months', '欠勤率を判定する期間の最低月数（未満は対象外）', 'か月'], ['raise_min_months', '昇給の出勤月数の最低（未満は昇給なし・第5条2項）', 'か月'], ['part_min_hours', '非常勤の賞与の対象になる1日の所定労働時間', '時間以上'], ['part_hire_months', '非常勤の賞与の対象になる入職後の月数', 'か月以上']] },
+    { t: '昇給の停止年齢（第7条2項）', n: '昇給月（4月1日）の年齢がこの歳以上の職員は昇給しません。4月生まれは満年齢に到達したものとみなします', items: [['raise_stop_age', '昇給を停止する年齢', '歳以上']] },
+    { t: '復帰祝金（第26条7項）', n: '育児休業から復帰して最初に支払われる賞与', items: [['return_gift_same', '育児休業に入る前と同じ働き方で復帰', '円'], ['return_gift_diff', '異なる働き方（短時間勤務・シフト免除等）で復帰', '円']] },
+    { t: '支給割合の調整（第11項・第13項）', n: '', items: [['saturday_coef', '土曜勤務の免除を受ける職員：通常の支給割合に乗じた割合が上限', '倍'], ['shift_cut', '免除を受ける勤務シフト1つあたりの調整（任意限定正職員）', '']] },
+    { t: '処遇改善手当①の月割（非常勤）', n: '', items: [['part_allow_months', '満額となる月数（月割の分母）', 'か月']] },
+    { t: '特別繁忙期ポイントの段階（前年度の合計ポイント）', n: 'このポイント以上で、各制限が始まります', items: [['pt_prio', '希望日優先権が対象外（正規）・誕生日祝金の減額が始まる（非常勤）', 'pt'], ['pt_refresh', 'リフレッシュ休暇を1日減算（正規）', 'pt'], ['pt_birthday', '誕生日休暇を停止（正規）・誕生日祝金の減額が最大の段階（非常勤）', 'pt'], ['pt_infection', '感染症休暇の加算分（2日分）を停止', 'pt'], ['pt_welfare', '福利厚生の支援金（予防接種・健診・人間ドック）を停止', 'pt']] },
+    { t: '非常勤：ポイントによる減額', n: '', items: [['pt_cut_from', '処遇改善手当①の減額が始まるポイント', 'pt'], ['pt_cut_per', '1ポイントあたりの減額率', '%'], ['pt_stop', '処遇改善手当①・誕生日祝金が不支給になるポイント', 'pt'], ['birthday_cut_1', '誕生日祝金の減額（1ポイント）', '円'], ['birthday_cut_2', '誕生日祝金の減額（減額が始まるポイント以上）', '円'], ['birthday_cut_3', '誕生日祝金の減額（最大の段階）', '円']] }
+  ];
+  function ykRegHtml(s) {
+    var reg = s.reg || {}, ud = s.usage_data || { year: '', gardens: {} };
+    var usage = '<div style="font-size:.85rem;font-weight:700;margin:14px 0 6px">利用者数による賞与の係数（正規・第26条6項）</div>' +
+      '<label><input type="checkbox" id="yksUsageApply"' + (s.usage_apply ? ' checked' : '') + '> 賞与に係数を適用する（「減額する場合がある」ため、通常はオフ）</label>' +
+      '<div style="margin:6px 0">年度 <input type="text" id="yksUsageYear" class="finput" style="width:90px" value="' + e(ud.year || '') + '"> （年度初め5月時点の人数を入れます）</div>' +
+      ['はぐくみ保育園', '第2はぐくみ保育園'].map(function (g) {
+        var u = (ud.gardens || {})[g] || {};
+        return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px"><span style="min-width:130px">' + e(g) + '</span>利用者数 <input type="number" class="finput" min="0" data-ug="' + e(g) + '" data-f="users" style="width:90px" value="' + e(String(u.users !== undefined ? u.users : '')) + '"> 定員 <input type="number" class="finput" min="0" data-ug="' + e(g) + '" data-f="capacity" style="width:90px" value="' + e(String(u.capacity !== undefined ? u.capacity : '')) + '"></div>';
+      }).join('');
+    var groups = REG_UI.map(function (gp) {
+      return '<div style="margin-top:10px"><div style="font-size:.82rem;font-weight:700">' + e(gp.t) + '</div>' + (gp.n ? '<div class="yk-sub" style="margin-bottom:2px">' + e(gp.n) + '</div>' : '') +
+        '<div style="display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;max-width:620px">' +
+        gp.items.map(function (it) { return '<span style="font-size:.82rem">' + e(it[1]) + '</span><span><input type="number" step="any" min="0" class="finput" data-reg="' + it[0] + '" style="width:110px" value="' + e(String(reg[it[0]] !== undefined ? reg[it[0]] : '')) + '"> <span class="yk-sub">' + e(it[2]) + '</span></span>'; }).join('') + '</div></div>';
+    }).join('');
+    return usage + '<div style="font-size:.85rem;font-weight:700;margin:16px 0 4px">規程の数値（金額・係数・段階）</div><p class="yk-note" style="margin:0">初期値は現行の規程です。規程が改定されたときだけ変更してください。</p>' + groups;
+  }
+  function ykRegCollect() {
+    var reg = {}; Array.prototype.forEach.call(document.querySelectorAll('[data-reg]'), function (el) { if (el.value !== '') reg[el.getAttribute('data-reg')] = Number(el.value); });
+    var gs = {}; Array.prototype.forEach.call(document.querySelectorAll('[data-ug]'), function (el) {
+      var g = el.getAttribute('data-ug'); gs[g] = gs[g] || {}; gs[g][el.getAttribute('data-f')] = el.value === '' ? '' : Number(el.value);
+    });
+    Object.keys(gs).forEach(function (g) { if (gs[g].users === '' || gs[g].capacity === '' || gs[g].users === undefined || gs[g].capacity === undefined) delete gs[g]; });
+    return { reg: reg, usage_apply: !!($('yksUsageApply') && $('yksUsageApply').checked), usage_data: { year: $('yksUsageYear') ? $('yksUsageYear').value : '', gardens: gs } };
+  }
   window.ykAddAllow = function (name, amount) {
     var row = document.createElement('div');
     row.className = 'yk-alw'; row.style.cssText = 'display:grid;grid-template-columns:1.4fr 1fr auto auto;gap:6px;margin-bottom:6px;align-items:center;max-width:420px';
@@ -9227,7 +9430,8 @@ function openJikoCheckPrint() {
       var n = r.querySelector('.a-n').value.trim(), v = r.querySelector('.a-v').value;
       if (n && v !== '') pa[n] = Number(v);
     });
-    var s = { part_allowance: pa, part_bonus_base_7: Number($('yksB7').value), part_bonus_allow_7: Number($('yksA7').value), part_bonus_base_12: Number($('yksB12').value), part_bonus_allow_12: Number($('yksA12').value), monthly_cap: Number($('yksCap').value), base_md: $('yksBase').value.trim(), warn_days: Number($('yksWarn').value),
+    var rg = ykRegCollect();
+    var s = { part_allowance: pa, reg: rg.reg, usage_apply: rg.usage_apply, usage_data: rg.usage_data, part_bonus_base_7: Number($('yksB7').value), part_bonus_allow_7: Number($('yksA7').value), part_bonus_base_12: Number($('yksB12').value), part_bonus_allow_12: Number($('yksA12').value), monthly_cap: Number($('yksCap').value), base_md: $('yksBase').value.trim(), warn_days: Number($('yksWarn').value),
               start_date: $('yksStart').value, advance_from: $('yksAdv').value, prepaid_expire: $('yksPrepaid').checked ? 'legal' : 'grant', target_employment: $('yksEmp').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean), blackouts: bl,
               my_view_ids: $('yksMyIds').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean),
               my_show_obligation: $('yksMyObl').checked, legal_adjust: $('yksLegalAdj').checked, leave_auto_eval: $('yksLeaveAuto').checked };
