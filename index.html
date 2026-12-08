@@ -598,7 +598,7 @@ tr.rank-gap-row > td { background: #fdecec; }
 <body>
 
 <!-- ローディング -->
-<div id="loadingOverlay"><div class="spinner"></div></div>
+<div id="loadingOverlay"><div class="spinner"></div><div id="loadingHint" style="display:none;margin-top:14px;color:#fff;font-size:.85rem;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.6)">読み込みをやめるには Esc キーを押してください</div></div>
 
 <!-- トースト -->
 <div id="toast"></div>
@@ -1984,11 +1984,17 @@ async function api(payload) {
   if (SESSION) { payload.token = SESSION.token; payload.staffId = SESSION.staffId; }
   _apiPending++;
   showLoading(true);
+  // 読み込みだけの処理は、Esc キーで中止できる（保存・更新などは、途中で止めると結果が分からなくなるので中止できない）
+  const _ctl = new AbortController();
+  const _cancelable = /^(get\w*|ykGet\w*|ykJudgeBatch|ykMy\w*|perfGet)$/.test(String(payload.action));
+  if (_cancelable) _apiAborters.add(_ctl);
+  _updateLoadingHint();
   try {
     const _t0 = performance.now();
     const r = await fetch(GAS_URL, {
       method: 'POST',
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      signal: _ctl.signal
     });
     const _data = await r.json();
     // 計測: total=通信込みの全体 / server=GAS内の処理時間。差分が GAS 側の起動・転送オーバーヘッド
@@ -1996,15 +2002,28 @@ async function api(payload) {
     console.log('[api] ' + payload.action + '  total=' + Math.round(performance.now() - _t0) + 'ms  server=' + (_data && _data._ms !== undefined ? _data._ms : '?') + 'ms  gas=' + (_data && _data._ver ? _data._ver : '旧版?') + (_data && _data._sec ? '  内訳(ms)=' + JSON.stringify(_data._sec) : ''));
     return _data;
   } catch(e) {
+    if (e && e.name === 'AbortError') return { ok: false, msg: '読み込みを中止しました', aborted: true };
     // 'Failed to fetch' は、GASが時間内に応答しなかった（処理時間超過・混雑）か、通信が途切れたときに出る。GASのエラーなら内容つきの応答が返る
     toast('通信エラー: ' + e.message + (/fetch/i.test(String(e.message)) ? '（GASの応答なし。Apps Scriptの「実行数」で ' + payload.action + ' の結果を確認してください）' : ''), 'error');
     console.warn('[api] ' + payload.action + ' failed:', e);
     return { ok: false, msg: e.message };
   } finally {
+    _apiAborters.delete(_ctl);
     _apiPending = Math.max(0, _apiPending - 1);
     if (_apiPending === 0) showLoading(false); // 全リクエスト完了時のみ消す
+    _updateLoadingHint();
   }
 }
+const _apiAborters = new Set();
+function _updateLoadingHint() {
+  var el = document.getElementById('loadingHint'); if (el) el.style.display = _apiAborters.size ? '' : 'none';
+}
+document.addEventListener('keydown', function (ev) {
+  if (ev.key !== 'Escape' || !_apiAborters.size) return;
+  _apiAborters.forEach(function (c) { c.abort(); });
+  _apiAborters.clear();
+  toast('読み込みを中止しました', 'info');
+});
 
 // ============================================================
 //  認証
@@ -7687,7 +7706,7 @@ function openJikoCheckPrint() {
   sec.style.display = 'none';
   sec.innerHTML =
     '<div class="page-title">🌴 有給管理</div>' +
-    '<p class="page-sub">付与日数・有効期限・取得日を管理し、第41条に基づく「事前調整対象日数」と「年5日の時季指定」を確認します（理事長・園長・主任・統括リーダーのみ表示。付与や設定の変更は理事長のみ）。</p>' +
+    '<p class="page-sub">付与日数・有効期限・取得日を管理し、第41条に基づく「事前調整対象日数」と「年5日の時季指定」を確認します（理事長・園長のみ表示。付与や設定の変更は理事長のみ）。</p>' +
     '<div class="card" id="ykPaneMain">' +
       '<div class="card-title" style="justify-content:space-between;flex-wrap:wrap;gap:8px">' +
         '<span>職員別の有給状況</span>' +
