@@ -400,7 +400,7 @@ tr:hover td { background: rgba(74,124,111,.04); }
 #loadingOverlay {
   display: none; position: fixed; inset: 0;
   background: rgba(255,255,255,.7); z-index: 2000;
-  align-items: center; justify-content: center;
+  align-items: center; justify-content: center; flex-direction: column;
 }
 #loadingOverlay.show { display: flex; }
 .spinner {
@@ -598,7 +598,7 @@ tr.rank-gap-row > td { background: #fdecec; }
 <body>
 
 <!-- ローディング -->
-<div id="loadingOverlay"><div class="spinner"></div><div id="loadingHint" style="display:none;margin-top:14px;color:#fff;font-size:.85rem;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.6)">読み込みをやめるには Esc キーを押してください</div></div>
+<div id="loadingOverlay"><div class="spinner"></div><div id="loadingHint" style="display:none;margin-top:14px;padding:6px 14px;border-radius:999px;background:#fff;border:1px solid var(--clr-border);color:var(--clr-text);font-size:.85rem;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.15)">読み込みをやめるには Esc キーを押してください</div></div>
 
 <!-- トースト -->
 <div id="toast"></div>
