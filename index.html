@@ -7770,19 +7770,20 @@ function openJikoCheckPrint() {
     '<div class="card"><p class="yk-note" style="margin-top:0">規程の数値・手当の金額・判定の基準などを設定します。変更した値は、すぐに判定へ反映されます。</p>' +
     '<button class="btn btn-primary" onclick="ykOpenSettings()">初期値設定を開く</button></div>' +
     '<div class="card"><div class="card-title"><span>職員IDの紐づけ（正規からパートなどに変わった人）</span></div>' +
-    '<p class="yk-note" style="margin-top:0">雇用区分が変わって職員IDが新しくなった人は、旧職員IDと現職員IDをここで結びつけます。評価履歴は、いつもまとめて表示します。有給・出勤実績・在籍期間を引き継ぐかどうかは、下のチェックで選べます。旧職員IDの職員マスタは「退職」にしてください。現職員IDの入職日は、現勤務の入職日（パートとして入った日）を入れてください。在籍期間を通算するときは、旧勤務の期間を足した入職日で自動的に計算します。</p>' +
+    '<p class="yk-note" style="margin-top:0">雇用区分が変わって職員IDが新しくなった人は、旧職員IDと現職員IDをここで結びつけます。評価履歴は、いつもまとめて表示します。有給・出勤実績・在籍期間を引き継ぐかどうかは、下のチェックで選べます。旧職員IDの職員マスタは「退職」にしてください。現職員IDの入職日は、現勤務の入職日（パートとして入った日）を入れてください。在籍期間を通算するときは、旧勤務の入職日から数え、退職日と現勤務の開始日の間が空いていれば、その日数を除いて自動で計算します（現職員IDの職員マスタの入職日は、元の入職日のままでも構いません）。</p>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:10px">' +
       '<label>旧職員ID（変更前）<br><select class="fselect" id="idLinkOld" style="width:260px"></select></label>' +
       '<label>現職員ID（変更後）<br><select class="fselect" id="idLinkNew" style="width:260px"></select></label>' +
       '<label>メモ<br><input class="finput" id="idLinkMemo" style="width:200px" placeholder="例：2026年4月 正規→パート"></label>' +
       '<label>旧勤務の退職日<br><input type="date" class="finput" id="idLinkRetire" style="width:160px"></label>' +
+      '<label>現勤務の開始日（パートになった日）<br><input type="date" class="finput" id="idLinkRehire" style="width:160px"></label>' +
     '</div>' +
     '<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:10px">' +
       '<label><input type="checkbox" id="idLinkYukyu" checked> 有給の付与・取得を引き継ぐ</label>' +
       '<label><input type="checkbox" id="idLinkWork" checked> 出勤実績・欠勤率・休業・繁忙期を引き継ぐ</label>' +
-      '<label><input type="checkbox" id="idLinkTenure" checked> 在籍期間を通算する（退職日があれば、空いた期間を除く）</label>' +
+      '<label><input type="checkbox" id="idLinkTenure" checked> 在籍期間を通算する（退職日と開始日の間が空いていれば、その期間を除く）</label>' +
       '<button class="btn btn-primary btn-sm" onclick="idLinkAdd()">紐づける（登録済みの場合は更新）</button></div>' +
-    '<div class="table-wrap"><table><thead><tr><th>旧職員ID</th><th>現職員ID</th><th>旧勤務の退職日</th><th>引き継ぎ</th><th>メモ・登録</th><th></th></tr></thead><tbody id="idLinkRows"></tbody></table></div></div>';
+    '<div class="table-wrap"><table><thead><tr><th>旧職員ID</th><th>現職員ID</th><th>旧勤務の退職日／現勤務の開始日</th><th>引き継ぎ</th><th>メモ・登録</th><th></th></tr></thead><tbody id="idLinkRows"></tbody></table></div></div>';
   var secMy = document.createElement('section');
   secMy.id = 'sec-myyukyu'; secMy.style.display = 'none';
   secMy.innerHTML = '<div class="page-title">🌴 自分の有給</div>' +
@@ -8395,7 +8396,7 @@ function openJikoCheckPrint() {
     $('idLinkNew').innerHTML = '<option value="">選んでください</option>' + r.staff.filter(function (s) { return s.active; }).map(opt).join('');
     $('idLinkRows').innerHTML = r.links.length ? r.links.map(function (l) {
       var ik = [['評価履歴', true], ['有給', l.yukyu], ['出勤実績・欠勤率', l.work], ['在籍期間の通算', l.tenure]].map(function (x) { return '<span style="margin-right:8px;white-space:nowrap">' + (x[1] ? '✅' : '▫️') + x[0] + '</span>'; }).join('');
-      return '<tr><td>' + e(l.oldName) + '（' + e(l.oldId) + '）</td><td>' + e(l.newName) + '（' + e(l.newId) + '）</td><td>' + (l.retire ? e(l.retire) : '<span class="yk-sub">なし（切れ目なし）</span>') + '</td><td>' + ik + '</td><td>' + e(l.memo) + '<div class="yk-sub">' + e(l.by) + ' ' + e(l.at) + '</div></td>' +
+      return '<tr><td>' + e(l.oldName) + '（' + e(l.oldId) + '）</td><td>' + e(l.newName) + '（' + e(l.newId) + '）</td><td>' + (l.retire ? e(l.retire) : '<span class="yk-sub">なし</span>') + ' ／ ' + (l.rehire ? e(l.rehire) : '<span class="yk-sub">なし</span>') + '</td><td>' + ik + '</td><td>' + e(l.memo) + '<div class="yk-sub">' + e(l.by) + ' ' + e(l.at) + '</div></td>' +
         '<td><button class="btn btn-outline btn-sm" onclick="idLinkEdit(\'' + e(l.oldId) + '\')">編集</button> <button class="btn btn-outline btn-sm" onclick="idLinkDel(\'' + e(l.oldId) + '\')">解除</button></td></tr>';
     }).join('') : '<tr><td colspan="6" style="color:var(--clr-text-s)">紐づけはまだありません。</td></tr>';
     YK.idLinks = r.links;
@@ -8404,13 +8405,13 @@ function openJikoCheckPrint() {
     var o = $('idLinkOld').value, n = $('idLinkNew').value;
     if (!o || !n) { toast('旧職員IDと現職員IDを選んでください', 'error'); return; }
     if (!confirm('旧職員ID ' + o + ' を、現職員ID ' + n + ' に紐づけます。よろしいですか。')) return;
-    var r = await api({ action: 'idLinkSave', oldId: o, newId: n, memo: $('idLinkMemo').value, retire: $('idLinkRetire').value, yukyu: $('idLinkYukyu').checked, work: $('idLinkWork').checked, tenure: $('idLinkTenure').checked });
+    var r = await api({ action: 'idLinkSave', oldId: o, newId: n, memo: $('idLinkMemo').value, retire: $('idLinkRetire').value, rehire: $('idLinkRehire').value, yukyu: $('idLinkYukyu').checked, work: $('idLinkWork').checked, tenure: $('idLinkTenure').checked });
     toast(r.msg || (r.ok ? '紐づけました' : '紐づけできませんでした'), r.ok ? 'success' : 'error');
-    if (r.ok) { $('idLinkMemo').value = ''; $('idLinkRetire').value = ''; YK.last = null; YK.judgeData = null; idLinkLoad(); }
+    if (r.ok) { $('idLinkMemo').value = ''; $('idLinkRetire').value = ''; $('idLinkRehire').value = ''; YK.last = null; YK.judgeData = null; idLinkLoad(); }
   };
   window.idLinkEdit = function (o) {
     var l = (YK.idLinks || []).filter(function (x) { return x.oldId === o; })[0]; if (!l) return;
-    $('idLinkOld').value = l.oldId; $('idLinkNew').value = l.newId; $('idLinkMemo').value = l.memo || ''; $('idLinkRetire').value = l.retire || '';
+    $('idLinkOld').value = l.oldId; $('idLinkNew').value = l.newId; $('idLinkMemo').value = l.memo || ''; $('idLinkRetire').value = l.retire || ''; $('idLinkRehire').value = l.rehire || '';
     $('idLinkYukyu').checked = !!l.yukyu; $('idLinkWork').checked = !!l.work; $('idLinkTenure').checked = !!l.tenure;
     toast('内容を直して、「紐づける」を押すと更新します', 'info');
   };
