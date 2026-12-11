@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>はぐくみ評価 Ver.2.31</title>
+<title>はぐくみ評価 Ver.2.32</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='16' fill='%23ffffff' stroke='%232e5549' stroke-width='3'/%3E%3Ctext y='52' x='50' font-size='42' text-anchor='middle' dominant-baseline='middle'%3E📝%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='28' fill='%23b8ddd2'/%3E%3Ctext y='78' x='90' font-size='72' text-anchor='middle' dominant-baseline='middle'%3E📝%3C/text%3E%3Ctext y='130' x='90' font-size='24' font-weight='bold' text-anchor='middle' fill='%232e5549' font-family='sans-serif'%3Eはぐくみ評価%3C/text%3E%3Ctext y='155' x='90' font-size='15' text-anchor='middle' fill='%234a7c6f' font-family='sans-serif'%3E職員評価システム%3C/text%3E%3C/svg%3E">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -583,7 +583,7 @@ tr.rank-gap-row > td { background: #fdecec; }
   var icon = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Crect width='200' height='200' rx='32' fill='%23b8ddd2'/%3E%3Ctext y='88' x='100' font-size='80' text-anchor='middle' dominant-baseline='middle'%3E%F0%9F%93%9D%3C/text%3E%3Ctext y='144' x='100' font-size='26' font-weight='bold' text-anchor='middle' fill='%232e5549' font-family='sans-serif'%3E%E3%81%AF%E3%81%90%E3%81%8F%E3%81%BF%E8%A9%95%E4%BE%A1%3C/text%3E%3C/svg%3E";
   var m = {
     name:'はぐくみ評価', short_name:'はぐくみ評価',
-    description:'育保の杜 職員評価システム Ver.2.31',
+    description:'育保の杜 職員評価システム Ver.2.32',
     start_url: location.href.split('?')[0],
     scope: location.pathname,
     display:'standalone', orientation:'portrait',
@@ -612,7 +612,7 @@ tr.rank-gap-row > td { background: #fdecec; }
       <div class="logo-icon">📝</div>
       <h1>はぐくみ<span>評価</span></h1>
       <p>職員評価システム</p>
-      <p style="font-size:.7rem;color:#bbb;margin-top:8px;letter-spacing:.08em">Ver.2.31</p>
+      <p style="font-size:.7rem;color:#bbb;margin-top:8px;letter-spacing:.08em">Ver.2.32</p>
     </div>
     <div class="form-group">
       <label>ログインID</label>
@@ -7734,7 +7734,7 @@ function openJikoCheckPrint() {
       '<div class="table-wrap"><table>' +
         '<thead><tr><th style="width:26px"><input type="checkbox" id="ykSelAll" title="全員を選択" onchange="ykSelAll(this.checked)"></th><th>氏名</th><th>所属園</th><th style="text-align:center">現在の残</th>' +
         '<th>直近の有効期限<span class="yk-sub">この日まで使えます</span></th><th style="text-align:center">事前調整対象<span class="yk-sub">第41条9項</span></th>' +
-        '<th>年5日の時季指定<span class="yk-sub">第41条13項</span></th><th>注意</th><th></th></tr></thead>' +
+        '<th>年5日の時季指定<span class="yk-sub">第41条13項</span></th><th>備考・注意<span class="yk-sub">年度記録</span></th><th></th></tr></thead>' +
         '<tbody id="ykBody"><tr><td colspan="9" style="text-align:center;color:var(--clr-text-s)">読み込み中…</td></tr></tbody>' +
       '</table></div>' +
       '<p class="yk-note" style="margin-top:10px">「事前調整対象」＝年度初めに1年以内で失効する残日数のうち、月1日（年12日）を超える分で、まだ消化されていない日数です。' +
@@ -7941,6 +7941,7 @@ function openJikoCheckPrint() {
     $('ykBanner').innerHTML = !ykIsAdmin() ? '' :
       (cNew ? '<div class="yk-alert" style="background:#fff8e1;border-color:#f0d58a;color:#7a5b00">付与がまだ登録されていない職員が <strong>' + cNew + '名</strong> います。各職員の「詳細・入力」を開くと、入職日からの付与予定が自動で表示されます。</div>'
       : (cDue ? '<div class="yk-alert" style="background:#fff8e1;border-color:#f0d58a;color:#7a5b00">付与日が来ていて未登録の付与が <strong>' + cDue + '名分</strong> あります。 <button class="btn btn-primary btn-sm" onclick="ykOpenDue()">📥 付与予定の一括登録を開く</button></div>' : ''));
+    if (ykIsAdmin() && r.fy) $('ykBanner').innerHTML += fyBannerHtml(r.fy);
     var cTarget = L.filter(function (x) { return x.coord.totalTargetDays > 0; }).length;
     var cOb = L.filter(function (x) { var o = x.obligation; return o && (o.status === 'warn' || o.status === 'missed'); }).length;
     var cSoon = L.filter(function (x) { return x.expiringSoon > 0; }).length;
@@ -7967,6 +7968,7 @@ function openJikoCheckPrint() {
       }
       var rowCls = (o && o.status === 'missed') || x.shortage ? 'yk-row-ng' : (x.coord.totalTargetDays > 0 || (o && o.status === 'warn') ? 'yk-row-warn' : '');
       var notes = [];
+      if (x.fyInfo) notes.push(fyLineHtml(x.fyInfo));   // 年度記録（前年度の確定値・今年度の累計欠勤率）
       if (x.grantCount === 0) notes.push(badge('muted', '付与未登録'));
       if (x.needCat) notes.push(badge('warning', '付与区分 未設定', '週の所定労働日数を設定すると付与日数を提案します'));
       if (x.unregisteredNext) notes.push(badge('info', (x.unregisteredNext.type === '前払' ? '入職時の前借' : '次回付与') + ' ' + x.unregisteredNext.date.slice(5) + ' 未登録', x.unregisteredNext.suggestDays + '日'));
@@ -8461,6 +8463,69 @@ function openJikoCheckPrint() {
     return a.below80 ? badge('danger', '出勤率 ' + num(a.attendRate) + '%（8割未満→付与しない）', t) : badge('success', '出勤率 ' + num(a.attendRate) + '%（8割以上→付与可）', t);
   }
   // 請求月を基準にした集計と、特別休暇・福利厚生などの請求可否
+  // ---------- 年度記録（備考）：前年度の確定値と、申請時点の今年度累計欠勤率。金額・係数は含まない（園長にも表示） ----------
+  function fyPeriodTxt(a) { return e(a.start.slice(0, 7)) + '〜' + e(a.end.slice(0, 7)) + '（' + num(a.months) + 'か月）'; }
+  function fyLineHtml(f) {
+    if (!f) return '';
+    var p = f.prev, a = p.att, c = f.cur, h = '<div style="margin-bottom:4px;line-height:1.6">';
+    h += '<span class="yk-sub" style="display:inline">' + e(p.label) + (p.fixed ? '（確定）' : '（未確定' + (a && !a.complete ? '・未入力あり ' + (a.missing || []).join('・') : '') + '）') + '</span> ';
+    if (!a) h += '<span class="yk-sub" style="display:inline">欠勤率 入力なし</span>';
+    else h += (a.absent10 ? badge('danger', '欠勤率 ' + num(a.absenceRate) + '%', f.absentPct + '%以上') : '<strong>欠勤率 ' + num(a.absenceRate) + '%</strong>') +
+      (a.short ? '<span class="yk-sub" style="display:inline">（' + f.minMonths + 'か月未満・対象外）</span>' : '') +
+      (a.complete ? '' : ' ' + badge('warning', '未入力あり', (a.missing || []).join('・')));
+    if (p.points) h += '　' + badge(p.points.total >= 5 ? 'danger' : p.points.total >= 1 ? 'warning' : 'muted', 'ポイント ' + num(p.points.total), '前年度の特別繁忙期の不就労ポイント') +
+      (p.points.pending > 0 ? '<span class="yk-sub" style="display:inline">＋確認待ち最大' + num(p.points.pending) + '</span>' : '');
+    h += '<br><span class="yk-sub" style="display:inline">今年度の累計</span> ';
+    if (!c) h += '<span class="yk-sub" style="display:inline">年度の最初の月のため判定なし</span>';
+    else h += (c.absent10 ? badge('danger', '欠勤率 ' + num(c.absenceRate) + '%', f.absentPct + '%以上＝制限の対象') : '<strong>欠勤率 ' + num(c.absenceRate) + '%</strong>') +
+      '<span class="yk-sub" style="display:inline">' + fyPeriodTxt(c) + (c.short ? '・' + f.minMonths + 'か月未満のため対象外' : '') + '</span>' +
+      (c.complete ? '' : ' ' + badge('warning', '未入力あり', (c.missing || []).join('・')));
+    return h + '</div>';
+  }
+  function fyBannerHtml(fy) {
+    if (!fy || !fy.total || fy.fixed >= fy.total) return '';
+    return '<div class="yk-alert" style="background:#eef6ff;border-color:#b9d4f0;color:#1c4e80;line-height:1.7">前年度（<strong>' + e(fy.label) + '</strong>）の欠勤率・特別繁忙期の不就労ポイントが、<strong>未確定の職員が ' + num(fy.total - fy.fixed) + '名</strong> います。' +
+      '月次の入力がすべてそろった職員は、入力を保存した時点で自動で確定します。入力が不足している職員は確定されません（備考欄に「未入力あり」と表示）。まとめて確定し直すときは右のボタンを使います。 ' +
+      '<button class="btn btn-primary btn-sm" onclick="ykFinalizeFyUi(\'' + e(fy.year) + '\',\'' + e(fy.label) + '\')">📌 ' + e(fy.label) + 'を確定する</button></div>';
+  }
+  function fyBoxHtml(d) {
+    var f = d.fyInfo; if (!f) return '';
+    var p = f.prev, a = p.att, c = f.cur, pt = p.points, mode = YK.mode || (ykIsAdmin() ? 'admin' : 'mgr'), adm = mode === 'admin';
+    var h = '<div class="yk-box"><h4>年度記録（備考）</h4>';
+    h += '<div><strong>前年度 ' + e(p.label) + '</strong><span class="yk-sub" style="display:inline">（' + e(p.start) + '〜' + e(p.end) + '）</span>　' +
+      (p.fixed ? badge('success', '確定済み', p.fixedBy + '／' + p.fixedAt) + '<span class="yk-sub" style="display:inline">' + e(p.fixedBy) + '　' + e(p.fixedAt) + '</span>' : badge('warning', '未確定（入職日以降の入力がそろうと確定します）')) + '</div>';
+    h += '<div style="margin-top:4px">欠勤率：' + (!a ? '<span class="yk-sub" style="display:inline">入力なし</span>'
+      : (a.absent10 ? badge('danger', num(a.absenceRate) + '%（' + f.absentPct + '%以上）') : '<strong>' + num(a.absenceRate) + '%</strong>') +
+        '<span class="yk-sub" style="display:inline">　欠勤 ' + num(a.absentDays) + '日／所定 ' + num(a.sched) + '日　' + fyPeriodTxt(a) + (a.short ? '・' + f.minMonths + 'か月未満のため対象外' : '') + '</span>' +
+        (a.complete ? '' : ' ' + badge('warning', '未入力あり', (a.missing || []).join('・')))) + '</div>';
+    if (pt) h += '<div style="margin-top:4px">特別繁忙期の不就労ポイント：' + badge(pt.total >= 5 ? 'danger' : pt.total >= 1 ? 'warning' : 'muted', num(pt.total) + ' ポイント') +
+      (pt.hits.length ? '<span class="yk-sub" style="display:inline">　全休：' + pt.hits.map(function (x) { return e(x.label) + ' +' + num(x.pts); }).join('、') + '</span>' : '') +
+      (pt.exempt.length ? '<span class="yk-sub" style="display:inline">　加算なし：' + pt.exempt.map(function (x) { return e(x.label) + '（' + e(x.reason) + '）'; }).join('、') + '</span>' : '') +
+      (pt.pending > 0 ? '<span class="yk-sub" style="display:inline">　確認待ち（' + pt.pendingLabels.map(e).join('・') + '）が全休なら最大 +' + num(pt.pending) + '</span>' : '') + '</div>';
+    h += '<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--clr-border)"><strong>申請時点の今年度累計</strong><span class="yk-sub" style="display:inline">（' + e(f.month) + ' に申請した場合＝年度初め〜先月末）</span>　' +
+      (!c ? '<span class="yk-sub" style="display:inline">年度の最初の月のため、まだ判定しません</span>'
+        : (c.absent10 ? badge('danger', '欠勤率 ' + num(c.absenceRate) + '%（' + f.absentPct + '%以上）') : '<strong>欠勤率 ' + num(c.absenceRate) + '%</strong>') +
+          '<span class="yk-sub" style="display:inline">　欠勤 ' + num(c.absentDays) + '日／所定 ' + num(c.sched) + '日　' + fyPeriodTxt(c) + '</span>' +
+          (c.short ? ' ' + badge('muted', f.minMonths + 'か月未満のため対象外') : c.absent10 ? ' ' + badge('danger', '制限の対象') : ' ' + badge('success', '制限なし')) +
+          (c.complete ? '' : ' ' + badge('warning', '未入力あり', (c.missing || []).join('・')))) + '</div>';
+    h += '<p class="yk-note" style="margin-top:8px">前年度の欠勤率と不就労ポイントは、月次の入力で入職日以降の月がすべてそろった時点で自動で確定し、職員ごとの年度記録として保存します（入力が不足していると確定せず、「未入力あり」と表示します）。確定後は、月ごとの入力や繁忙期の確認を読み直さず、この記録で判定します。' +
+      '申請月を変えて判定するときは、下の「請求可否」の請求月を選んでください。内部の計算や金額の詳細は「各種判定」（理事長のみ）にあります。' + (p.fixed ? '確定後に入力を直したときは、再確定すると記録を上書きします。' : '') + '</p>';
+    if (adm) h += '<button class="btn btn-outline btn-sm" onclick="ykFinalizeOneUi(\'' + e(d.staff.staffId) + '\',\'' + e(p.start.slice(0, 4)) + '\',\'' + e(p.label) + '\')">📌 この職員の' + e(p.label) + (p.fixed ? 'を再確定' : 'を確定') + '</button>';
+    return h + '</div>';
+  }
+  window.ykFinalizeFyUi = async function (year, label) {
+    if (!confirm(label + 'の欠勤率と特別繁忙期の不就労ポイントを、全職員分確定します。\n\n・月次の出勤入力と、繁忙期の一括確認は終わっていますか？\n・確定すると、次年度はこの記録を使います（確定後に入力を直したときは、もう一度確定すると上書きします）。\n\n確定しますか？')) return;
+    var r = await api({ action: 'ykFinalizeFy', year: year });
+    toast(r.msg || (r.ok ? '確定しました' : '確定できませんでした'), r.ok ? 'success' : 'error');
+    if (r.ok && r.warn && r.warn.length) alert('入力が不足している職員（' + r.warn.length + '名）\n\n' + r.warn.slice(0, 30).map(function (w) { return w.name + '（' + w.garden + '）：' + w.why; }).join('\n') + (r.warn.length > 30 ? '\n…ほか' + (r.warn.length - 30) + '名' : '') + '\n\n入力を追加してから、もう一度確定すると上書きされます。');
+    if (r.ok) ykReload();
+  };
+  window.ykFinalizeOneUi = async function (tid, year, label) {
+    if (!confirm(label + 'の欠勤率と不就労ポイントを、この職員について確定（再確定）します。よろしいですか？')) return;
+    var r = await api({ action: 'ykFinalizeFy', year: year, targetStaffId: tid });
+    toast(r.msg || (r.ok ? '確定しました' : '確定できませんでした'), r.ok ? 'success' : 'error');
+    if (r.ok) refreshDetail();
+  };
   function claimHtml(c) {
     var s = c.summary || {};
     function card(title, a, note) {
@@ -8468,7 +8533,7 @@ function openJikoCheckPrint() {
       return '<div class="yk-card"><div class="l">' + e(title) + '</div>' +
         '<div style="font-size:1.1rem;font-weight:700;color:' + (a.absent10 ? '#b00020' : 'var(--clr-primary-d)') + '">欠勤率 ' + num(a.absenceRate) + '%</div>' +
         '<div class="l">出勤率 ' + num(a.attendRate) + '%　所定 ' + num(a.sched) + '日・出勤 ' + num(a.attend) + '日・年休 ' + num(a.paid) + '日' + (a.lateHours ? '・遅刻等 ' + Math.round(a.lateHours * 60) + '分' : '') + '</div>' +
-        '<div class="l">' + e(a.start) + '〜' + e(a.end) + (a.source === 'direct' ? '（期間の直接入力）' : '') + '</div>' +
+        '<div class="l">' + e(a.start) + '〜' + e(a.end) + (a.source === 'direct' ? '（期間の直接入力）' : a.source === 'fixed' ? '（年度末に確定済みの年度記録）' : '') + '</div>' +
         (a.complete ? '' : '<div class="l" style="color:#7a5b00;font-weight:700">暫定：' + e((a.missing || []).join('・')) + ' が未入力</div>') + '</div>';
     }
     function lab(it, st) {
@@ -8733,6 +8798,7 @@ function openJikoCheckPrint() {
         '<br><span class="yk-sub">※ 正式な判定は規程（第41条9項）どおり年度初め時点です。参考は、年度の途中や来年度に向けた目安です。</span></div>' : '') +
       legalAdjHtml(c) +
       '</div></div>';
+    if (!self) h += fyBoxHtml(d);
     h += blkPointsHtml(d) + blackoutNoteHtml(d);
     h += bonusRaiseSummaryHtml(d);
     h += attendBoxHtml(d);
