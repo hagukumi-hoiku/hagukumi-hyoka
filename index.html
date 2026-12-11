@@ -8149,7 +8149,7 @@ function openJikoCheckPrint() {
     if (d.partBonus && d.partBonus.length) {
       var absTxt = function (a) { return a && a.has ? '累積欠勤率 <strong>' + num(a.rate) + '%</strong>（欠勤 ' + num(a.absentDays) + '日／所定 ' + num(a.sched) + '日）' + (a.complete ? '' : '<span style="color:#7a5b00">・実績の入力が足りない月あり（暫定）</span>') : '<span class="yk-sub">実績の入力なし（欠勤率は0％として扱います）</span>'; };
       out += '<div class="yk-box"><h4>非常勤の賞与（7月賞与・12月賞与）</h4>' +
-        '<p class="yk-note" style="margin-top:0">対象は、<strong>週5日勤務（有給設定の付与区分が「通常」）で、1日の所定労働時間が7時間以上、かつ入職後3か月以上</strong>の非常勤職員です（第59条1項）。賞与は<strong>基本分</strong>と<strong>処遇改善手当①分</strong>で構成します（別表3(1)：7月は基本分0.5ヶ月のみ、12月は基本分0.6ヶ月＋手当①分0.5ヶ月。月数は有給設定で変更できます）。</p>' +
+        '<p class="yk-note" style="margin-top:0">対象は、<strong>月の所定労働日数が20日以上（有給設定）で、1日の所定労働時間が7時間以上、かつ入職後3か月以上</strong>の非常勤職員です（第59条1項）。それ以外の非常勤は処遇改善手当①のみで、賞与の対象外は制約ではないため表示しません。賞与は<strong>基本分</strong>と<strong>処遇改善手当①分</strong>で構成します（別表3(1)：7月は基本分0.5ヶ月のみ、12月は基本分0.6ヶ月＋手当①分0.5ヶ月。月数は有給設定で変更できます）。</p>' +
         '<p class="yk-note" style="margin-top:0"><strong>基本分</strong>：支給算定期間（7月分は前年12月〜当年5月、12月分は当年6月〜11月）の<strong>累積欠勤率</strong>（小数点以下は切り捨て）が10％以上のとき、その割合を支給割合から減じます（例：0.5ヶ月で20％なら 0.5×(1−0.2)＝0.4ヶ月。第59条2項）。実績のない月は含めません。' +
         '<br><strong>処遇改善手当①分（12月のみ）</strong>：当該年度<strong>4月〜11月の累積欠勤率</strong>による減額率と、<strong>前年度の特別繁忙期の不就労ポイント</strong>による減額率（2〜8ポイントは ポイント×10％、9ポイント以上は不支給）を比べ、<strong>大きい方を1回だけ適用</strong>します（重複して減額しません・第59条4項）。</p>' +
         d.partBonus.map(function (b) {
@@ -8183,7 +8183,7 @@ function openJikoCheckPrint() {
     var pa = d.partAllowance;
     if (pa) {
       out += '<div class="yk-box"><h4>処遇改善手当①（12月の一時金・非常勤）</h4>' +
-        '<p class="yk-note" style="margin-top:0">対象は、<strong>賞与の対象でない非常勤職員</strong>です（週5日勤務・1日7時間以上の人は、手当①を賞与の「処遇改善手当①分」に含めて支給します・第59条3項）。金額（上限）は有給設定で職種別に決めます（別表3(2)：保育士・栄養士10,000円、無資格者・その他5,000円）。12月に在籍していることが条件で、4月〜11月は月次の実績がある月、12月は在籍していれば1か月と数え、9か月そろえば満額、年度途中の入職は月割（金額×月数÷9）です。' +
+        '<p class="yk-note" style="margin-top:0">対象は、<strong>賞与の対象でない非常勤職員</strong>です（月20日以上・1日7時間以上の人は、手当①を賞与の「処遇改善手当①分」に含めて支給します・第59条3項）。金額（上限）は有給設定で職種別に決めます（別表3(2)：保育士・栄養士10,000円、無資格者・その他5,000円）。12月に在籍していることが条件で、4月〜11月は月次の実績がある月、12月は在籍していれば1か月と数え、9か月そろえば満額、年度途中の入職は月割（金額×月数÷9）です。' +
         '減額は、<strong>4月〜11月（8か月間）の累積欠勤率</strong>（小数点以下は切り捨て・10％以上のとき）による減額率と、<strong>前年度の特別繁忙期の不就労ポイント</strong>による減額率（2〜8ポイントは ポイント×10％、9ポイント以上は不支給）を比べ、<strong>大きい方を1回だけ適用</strong>します（第59条4項）。支給額＝月割額×（1−減額率）で、端数は10円の位以下を切り捨てて100円単位です。</p>';
       if (!pa.eligible) {
         out += '<div>' + badge('info', pa.inBonus ? '賞与に含めて支給' : '対象外') + '<ul style="margin:4px 0 0 1.2em;padding:0">' + (pa.reasons || []).map(function (t) { return '<li>' + e(t) + '</li>'; }).join('') + '</ul></div>';
@@ -8811,9 +8811,10 @@ function openJikoCheckPrint() {
         (!d.isRegular ? '<div><label class="flabel">付与区分（週の所定労働日数）</label><select class="fselect" id="ykCat" style="width:300px"><option value="">未設定</option>' +
           d.cats.map(function (c) { return '<option value="' + c + '"' + (c === d.category ? ' selected' : '') + '>' + c + '（' + hint[c] + '）</option>'; }).join('') + '</select></div>' : '') +
         '<div><label class="flabel">1日の所定労働時間（時間）</label><input type="number" step="0.25" min="0" max="12" class="finput" id="ykHrs" style="width:140px" value="' + e(hrs0) + '" placeholder="例: 8"></div>' +
+        (!d.isRegular ? '<div><label class="flabel">月の所定労働日数（日）</label><input type="number" step="0.5" min="0" max="31" class="finput" id="ykMd" style="width:140px" value="' + e(d.staff.monthDays || '') + '" placeholder="例: 20"></div>' : '') +
         '<button class="btn btn-primary btn-sm" onclick="ykSaveCatUi()">設定を保存</button></div>' +
         '<p class="yk-note" style="margin-top:6px">' + (!d.isRegular ? '付与区分に応じた付与日数を「入職日からの付与予定」に出します。勤務日数が変わる場合は、付与の直前に更新してください。<br>' : '') +
-        '1日の所定労働時間は、時間単位年休（1日を時間に崩す）で使います。育児短時間勤務などで変わる場合は、その時間にしてください。</p></div>';
+        '1日の所定労働時間は、時間単位年休（1日を時間に崩す）で使います。育児短時間勤務などで変わる場合は、その時間にしてください。' + (!d.isRegular ? '<br>月の所定労働日数は、非常勤の賞与の対象判定（月20日以上・1日7時間以上）に使います。未設定の間は、付与区分が「通常」なら月20日以上とみなします。' : '') + '</p></div>';
     } else if (false) {
       h += '<div class="yk-box"><h4>有給の設定</h4><div class="yk-note">' + (!d.isRegular ? '付与区分：' + e(d.category || '未設定') + '　／　' : '') + '1日の所定労働時間：' + (hrs0 ? e(hrs0) + '時間' : '未設定') + '（変更は理事長のみ）</div></div>';
     }
@@ -9252,6 +9253,7 @@ function openJikoCheckPrint() {
   window.ykSaveCatUi = async function () {
     var p = { action: 'ykSaveCategory', targetStaffId: YK.detailId, dailyHours: $('ykHrs').value };
     if ($('ykCat')) p.category = $('ykCat').value;
+    if ($('ykMd')) p.monthDays = $('ykMd').value;
     var r = await api(p);
     toast(r.msg, r.ok ? 'success' : 'error'); if (r.ok) refreshDetail();
   };
@@ -9539,10 +9541,10 @@ function openJikoCheckPrint() {
       '<div style="display:grid;grid-template-columns:auto 1fr 1fr;gap:6px 10px;align-items:center;max-width:460px"><span></span><span class="yk-sub">基本分</span><span class="yk-sub">処遇改善手当①分</span>' +
       '<span>7月</span><input type="number" id="yksB7" class="finput" min="0" max="12" step="0.05" value="' + e(String(s.part_bonus_base_7 !== undefined ? s.part_bonus_base_7 : 0.5)) + '"><input type="number" id="yksA7" class="finput" min="0" max="12" step="0.05" value="' + e(String(s.part_bonus_allow_7 !== undefined ? s.part_bonus_allow_7 : 0)) + '">' +
       '<span>12月</span><input type="number" id="yksB12" class="finput" min="0" max="12" step="0.05" value="' + e(String(s.part_bonus_base_12 !== undefined ? s.part_bonus_base_12 : 0.6)) + '"><input type="number" id="yksA12" class="finput" min="0" max="12" step="0.05" value="' + e(String(s.part_bonus_allow_12 !== undefined ? s.part_bonus_allow_12 : 0.5)) + '"></div>' +
-      '<p class="yk-note" style="margin-top:6px">週5日勤務・1日7時間以上（入職後3か月以上）の非常勤の賞与は、基準額×月数で計算します（初期値：7月 0.5＋0、12月 0.6＋0.5）。基本分は算定期間の累積欠勤率、処遇改善手当①分（12月）は4〜11月の累積欠勤率とポイントの大きい方で減額します。</p>' +
+      '<p class="yk-note" style="margin-top:6px">月20日以上・1日7時間以上（入職後3か月以上）の非常勤の賞与は、基準額×月数で計算します（初期値：7月 0.5＋0、12月 0.6＋0.5）。基本分は算定期間の累積欠勤率、処遇改善手当①分（12月）は4〜11月の累積欠勤率とポイントの大きい方で減額します。</p>' +
       '<div style="font-size:.85rem;font-weight:700;margin:14px 0 6px">処遇改善手当①（非常勤・12月の一時金）の金額　職種別</div>' +
       '<div id="yksAllow"></div><button class="btn btn-outline btn-sm" onclick="ykAddAllow()">＋ 職種を追加</button>' +
-      '<p class="yk-note" style="margin-top:6px">満額（年度の月数が9か月）の金額です。賞与の対象でない非常勤（週5日・7時間以上を除く）に、12月に一時金として支給します。9か月に満たない人は、金額×月数÷9です。減額後の金額は、10円の位以下を切り捨てて100円単位になります。職種名は職員マスタの職種と同じ名前で入力してください。</p>' +
+      '<p class="yk-note" style="margin-top:6px">満額（年度の月数が9か月）の金額です。賞与の対象でない非常勤（月20日以上・7時間以上を除く）に、12月に一時金として支給します。9か月に満たない人は、金額×月数÷9です。減額後の金額は、10円の位以下を切り捨てて100円単位になります。職種名は職員マスタの職種と同じ名前で入力してください。</p>' +
       '<div style="font-size:.85rem;font-weight:700;margin:14px 0 6px">特別繁忙期と不就労ポイント</div>' +
       '<p class="yk-note" style="margin:0 0 6px">各行の<strong>「点」</strong>は、その繁忙期に<strong>全休</strong>（所定労働日のすべてを勤務しない）した職員に加算する不就労ポイントです（初期値：慣らし保育2・お盆4・県民の日1・年末2・年始2・年度末3＝最大14）。前年度の合計に応じて、翌年度の特別休暇・福利厚生・処遇改善手当①などを段階的に制限します。</p><div id="yksBlackouts"></div><button class="btn btn-outline btn-sm" onclick="ykAddBlackout()">＋ 期間を追加</button>' +
       '<p class="yk-note" style="margin-top:6px">この期間に取得日を入力すると警告を出し、確認のうえ「繁忙期」と記録します（強制的には拒否しません）。</p>';
@@ -9597,7 +9599,7 @@ function openJikoCheckPrint() {
   var REG_UI = [
     { t: '正規の賞与：在職期間に応じた支給割合（第26条8項）', n: '対象期間の全期間に在職しない職員。採用日が対象期間の何か月目か', items: [['bonus_rate_1', '1か月目', '%'], ['bonus_rate_2', '2か月目', '%'], ['bonus_rate_3', '3か月目', '%'], ['bonus_rate_4', '4か月目', '%'], ['bonus_rate_5', '5か月目', '%'], ['bonus_rate_6', '6か月目', '%']] },
     { t: '正規の賞与：利用者数÷定員による係数（第26条6項）', n: '「適用する」をオンにした場合だけ、賞与に係数を掛けます。段階の境目（％）以上のとき、その段階の係数です', items: [['usage_th_1', '段階1：利用者数÷定員が', '%以上'], ['usage_coef_1', '　段階1の係数', ''], ['usage_th_2', '段階2：利用者数÷定員が', '%以上'], ['usage_coef_2', '　段階2の係数', ''], ['usage_th_3', '段階3：利用者数÷定員が', '%以上'], ['usage_coef_3', '　段階3の係数', '']] },
-    { t: '判定の基準（欠勤率・出勤率・月数など）', n: '規程の基準値です。変えると、欠勤率・出勤率・賞与・昇給の判定にすぐ反映します。画面の説明文の数字は、変更しても書き換わらないものがあります', items: [['absent_pct', '欠勤率の基準（この％以上で、減額・請求制限・昇給なし）', '%以上'], ['attend_pct', '年休付与の出勤率の基準（この％以上で付与）', '%以上'], ['newhire_attend_pct', '新規採用者の賞与の出勤率の基準（第26条10項）', '%以上'], ['min_months', '欠勤率を判定する期間の最低月数（未満は対象外）', 'か月'], ['raise_min_months', '昇給の出勤月数の最低（未満は昇給なし・第5条2項）', 'か月'], ['part_min_hours', '非常勤の賞与の対象になる1日の所定労働時間', '時間以上'], ['part_hire_months', '非常勤の賞与の対象になる入職後の月数', 'か月以上']] },
+    { t: '判定の基準（欠勤率・出勤率・月数など）', n: '規程の基準値です。変えると、欠勤率・出勤率・賞与・昇給の判定にすぐ反映します。画面の説明文の数字は、変更しても書き換わらないものがあります', items: [['absent_pct', '欠勤率の基準（この％以上で、減額・請求制限・昇給なし）', '%以上'], ['attend_pct', '年休付与の出勤率の基準（この％以上で付与）', '%以上'], ['newhire_attend_pct', '新規採用者の賞与の出勤率の基準（第26条10項）', '%以上'], ['min_months', '欠勤率を判定する期間の最低月数（未満は対象外）', 'か月'], ['raise_min_months', '昇給の出勤月数の最低（未満は昇給なし・第5条2項）', 'か月'], ['part_min_hours', '非常勤の賞与の対象になる1日の所定労働時間', '時間以上'], ['part_min_days', '非常勤の賞与の対象になる月の所定労働日数', '日以上'], ['part_hire_months', '非常勤の賞与の対象になる入職後の月数', 'か月以上']] },
     { t: '昇給の停止年齢（第7条2項）', n: '昇給月（4月1日）の年齢がこの歳以上の職員は昇給しません。4月生まれは満年齢に到達したものとみなします', items: [['raise_stop_age', '昇給を停止する年齢', '歳以上']] },
     { t: '復帰祝金（第26条7項）', n: '育児休業から復帰して最初に支払われる賞与', items: [['return_gift_same', '育児休業に入る前と同じ働き方で復帰', '円'], ['return_gift_diff', '異なる働き方（短時間勤務・シフト免除等）で復帰', '円']] },
     { t: '支給割合の調整（第11項・第13項）', n: '', items: [['saturday_coef', '土曜勤務の免除を受ける職員：通常の支給割合に乗じた割合が上限', '倍'], ['shift_cut', '免除を受ける勤務シフト1つあたりの調整（任意限定正職員）', '']] },
